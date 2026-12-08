@@ -39,7 +39,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${font.variable} ${display.variable} ${script.variable} h-full antialiased`}>
+    // Browser extensions (e.g. SwiftRead) add attributes to <html> before React hydrates;
+    // this only ignores attribute differences on this one element, not its children.
+    <html
+      lang="vi"
+      className={`${font.variable} ${display.variable} ${script.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
       <body className="min-h-full font-sans">
         <div className="app-glow" aria-hidden />
         {/* Phone-width column; a page whose root has data-wide gets the full desktop width on large screens. */}
