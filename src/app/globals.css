@@ -88,6 +88,16 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --font-sans: var(--font-vn);
+  --font-display: var(--font-heading), var(--font-vn), sans-serif;
+  --font-script: var(--font-hand), cursive;
+}
+
+/* Headings use the display face (Playpen Sans), as in the design. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
 }
 
 /* Frosted panel: stats tiles, tab bars, nav. */

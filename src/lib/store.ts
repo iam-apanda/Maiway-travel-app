@@ -12,6 +12,8 @@ import { useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { buildGeneralTasks, buildPacking, buildTransportTasks, newId } from "./generate";
 import type {
+  Expense,
+  ExpenseCategory,
   ItineraryItem,
   Member,
   PackingCategory,
@@ -32,6 +34,8 @@ const listeners = new Set<() => void>();
 let cache: Trip[] | null = null;
 let loading = false;
 let syncError: string | null = null;
+/** False while supabase/003_expenses.sql has not been run, so the Chi phí tab can say so. */
+let expensesReady = true;
 
 function emit() {
   listeners.forEach((l) => l());
@@ -70,6 +74,8 @@ interface TripRow {
   end_date: string;
   travel_type: TravelType;
   tags: TripTag[];
+  /** Missing until supabase/003_expenses.sql has been run */
+  budget?: number | null;
   created_at: string;
   trip_members: { id: string; name: string }[];
   transports: {
@@ -100,7 +106,42 @@ interface TripRow {
   }[];
 }
 
-function fromRow(r: TripRow): Trip {
+interface ExpenseRow {
+  id: string;
+  trip_id: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  paid_by: string | null;
+  split_among: string[];
+  spent_on: string;
+  created_at: string;
+}
+
+const fromExpenseRow = (e: ExpenseRow): Expense => ({
+  id: e.id,
+  title: e.title,
+  category: e.category,
+  amount: Number(e.amount),
+  paidBy: e.paid_by ?? undefined,
+  splitAmong: e.split_among,
+  spentOn: e.spent_on,
+  createdAt: e.created_at,
+});
+
+const expenseRow = (tripId: string, e: Expense) => ({
+  id: e.id,
+  trip_id: tripId,
+  title: e.title,
+  category: e.category,
+  amount: e.amount,
+  paid_by: e.paidBy ?? null,
+  split_among: e.splitAmong,
+  spent_on: e.spentOn,
+  created_at: e.createdAt,
+});
+
+function fromRow(r: TripRow, expenses: Expense[]): Trip {
   return {
     id: r.id,
     name: r.name,
@@ -109,6 +150,8 @@ function fromRow(r: TripRow): Trip {
     endDate: r.end_date,
     travelType: r.travel_type,
     tags: r.tags,
+    budget: r.budget == null ? undefined : Number(r.budget),
+    expenses,
     createdAt: r.created_at,
     members: r.trip_members.map((m) => ({ id: m.id, name: m.name })),
     transports: r.transports.map((t) => ({
@@ -176,17 +219,26 @@ const taskRow = (tripId: string, t: Task) => ({
 
 async function load() {
   loading = true;
-  const { data, error } = await supabase
-    .from("trips")
-    .select("*, trip_members(*), transports(*), packing_items(*), tasks(*), itinerary_items(*)")
-    .order("start_date");
+  // Expenses are fetched on their own so trips still load before 003_expenses.sql is run.
+  const [{ data, error }, spent] = await Promise.all([
+    supabase
+      .from("trips")
+      .select("*, trip_members(*), transports(*), packing_items(*), tasks(*), itinerary_items(*)")
+      .order("start_date"),
+    supabase.from("expenses").select("*").order("created_at"),
+  ]);
   loading = false;
   if (error) {
     syncError = `Không tải được dữ liệu: ${error.message}`;
     setCache(cache ?? []);
     return;
   }
-  setCache((data as TripRow[]).map(fromRow));
+  expensesReady = !spent.error;
+  const byTrip = new Map<string, Expense[]>();
+  for (const row of (spent.data ?? []) as ExpenseRow[]) {
+    byTrip.set(row.trip_id, [...(byTrip.get(row.trip_id) ?? []), fromExpenseRow(row)]);
+  }
+  setCache((data as TripRow[]).map((r) => fromRow(r, byTrip.get(r.id) ?? [])));
 }
 
 /** Runs the database writes; on failure, shows an error and reloads the real state. */
@@ -218,6 +270,11 @@ export function useTrip(id: string): Trip | null | undefined {
   const trips = useTrips();
   if (trips === null) return undefined; // still loading
   return trips.find((t) => t.id === id) ?? null;
+}
+
+/** False until the expenses table exists in Supabase (supabase/003_expenses.sql). */
+export function useExpensesReady(): boolean {
+  return useSyncExternalStore(listen, () => expensesReady, () => true);
 }
 
 export function useSyncError(): [string | null, () => void] {
@@ -267,6 +324,7 @@ export function createTrip(input: NewTripInput): string {
       ...transports.flatMap((t) => buildTransportTasks(t, abroad)),
     ],
     itinerary: [],
+    expenses: [],
     createdAt: new Date().toISOString(),
   };
   setCache([...(cache ?? []), trip]);
@@ -399,4 +457,30 @@ export function removeItineraryItem(tripId: string, itemId: string) {
 export function removePackingItem(tripId: string, itemId: string) {
   patchTrip(tripId, (t) => ({ ...t, packing: t.packing.filter((x) => x.id !== itemId) }));
   void persist(async () => [await supabase.from("packing_items").delete().eq("id", itemId)]);
+}
+
+/* ---------- budget and expenses ---------- */
+
+export function setBudget(tripId: string, budget: number | undefined) {
+  patchTrip(tripId, (t) => ({ ...t, budget }));
+  void persist(async () => [
+    await supabase.from("trips").update({ budget: budget ?? null }).eq("id", tripId),
+  ]);
+}
+
+export type ExpenseInput = Omit<Expense, "id" | "createdAt">;
+
+export function addExpenses(tripId: string, inputs: ExpenseInput[]) {
+  if (inputs.length === 0) return;
+  const createdAt = new Date().toISOString();
+  const items: Expense[] = inputs.map((input) => ({ id: newId(), createdAt, ...input }));
+  patchTrip(tripId, (t) => ({ ...t, expenses: [...t.expenses, ...items] }));
+  void persist(async () => [
+    await supabase.from("expenses").insert(items.map((e) => expenseRow(tripId, e))),
+  ]);
+}
+
+export function removeExpense(tripId: string, expenseId: string) {
+  patchTrip(tripId, (t) => ({ ...t, expenses: t.expenses.filter((x) => x.id !== expenseId) }));
+  void persist(async () => [await supabase.from("expenses").delete().eq("id", expenseId)]);
 }

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  BagIcon,
   CalendarIcon,
   ChecklistIcon,
   ChevronRight,
@@ -12,8 +11,10 @@ import {
   HomeIcon,
   PlusIcon,
   UsersIcon,
+  WalletIcon,
 } from "@/components/icons";
 import { DestinationIcon } from "@/components/DestinationIcon";
+import { TripOverview } from "@/components/TripOverview";
 import { IconBadge, Pill } from "@/components/ui";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { DESTINATION_SHORT, destinationType } from "@/lib/destination";
@@ -85,7 +86,7 @@ function HeroCard({ trip, now }: { trip: Trip; now: number }) {
       <div className="flex flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <DestinationIcon type={destinationType(trip)} size={36} />
-          <span className="truncate text-[28px] leading-tight font-bold tracking-tight">
+          <span className="font-display truncate text-[28px] leading-tight font-bold tracking-tight">
             {trip.destination || trip.name}
           </span>
         </div>
@@ -124,7 +125,7 @@ function TripRow({ trip, now }: { trip: Trip; now: number }) {
     >
       <DestinationIcon type={type} />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{trip.destination || trip.name}</p>
+        <p className="font-display truncate text-[17px] font-bold">{trip.destination || trip.name}</p>
         <p className="truncate text-[13px] text-muted">
           {DESTINATION_SHORT[type]} · {shortRange(trip.startDate, trip.endDate)} · {trip.members.length} người
         </p>
@@ -172,8 +173,8 @@ function BottomNav({ focus }: { focus?: Trip }) {
         >
           <PlusIcon />
         </Link>
+        <NavItem href={tripHref("money")} icon={<WalletIcon />} label="Chi phí" />
         <NavItem href={tripHref("tasks")} icon={<ChecklistIcon />} label="Việc" />
-        <NavItem href={tripHref("packing")} icon={<BagIcon />} label="Đồ mang" />
       </div>
     </nav>
   );
@@ -181,7 +182,7 @@ function BottomNav({ focus }: { focus?: Trip }) {
 
 const supabase = createClient();
 
-function SignOutButton() {
+function SignOutButton({ className = "mt-10 w-full py-2" }: { className?: string }) {
   const router = useRouter();
   return (
     <button
@@ -192,7 +193,7 @@ function SignOutButton() {
         router.replace("/login");
         router.refresh();
       }}
-      className="mt-10 w-full py-2 text-sm text-muted underline"
+      className={`text-sm text-muted underline ${className}`}
     >
       Đăng xuất
     </button>
@@ -227,66 +228,113 @@ export default function Home() {
   }
 
   return (
-    <main className="pb-28">
-      <header className="mb-[18px] flex flex-col gap-0.5 pt-3">
-        <span className="text-sm text-muted">{now ? greeting(now) : "Xin chào"}</span>
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Chuyến đi của mình</h1>
-        <span className="text-sm text-muted">{subtitle}</span>
-      </header>
-
-      {trips === null ? (
-        <p className="text-muted">Đang tải…</p>
-      ) : trips.length === 0 ? (
-        <div className="glass rounded-3xl p-8 text-center">
-          <p className="font-semibold">Chưa có chuyến đi nào</p>
-          <p className="mt-1 text-sm text-muted">
-            Tạo chuyến đầu tiên, app sẽ tự lập danh sách đồ cần mang và việc cần làm.
-          </p>
-          <Link
-            href="/trips/new"
-            className="btn-brand mt-4 inline-block rounded-full px-5 py-2.5 text-sm font-semibold"
-          >
-            Tạo chuyến đi
-          </Link>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-[18px]">
-          {focus && (
-            <>
-              <div className="grid grid-cols-3 gap-2.5">
-                <StatTile icon={<ClockIcon />} value={focus.itinerary.length} label="Hoạt động" />
-                <StatTile icon={<UsersIcon />} value={focus.members.length} label="Thành viên" />
-                <StatTile
-                  icon={<ChecklistIcon size={16} />}
-                  value={focus.tasks.filter((t) => !t.done).length}
-                  label="Việc còn lại"
-                />
+    // data-wide lets the layout use the full desktop width for the overview.
+    <main className="pb-28 lg:pb-8" data-wide={focus ? "" : undefined}>
+      {focus && (
+        <div className="hidden lg:block">
+          <TripOverview
+            trip={focus}
+            now={now}
+            sidebarFooter={
+              <div className="flex flex-col gap-1.5">
+                <Link
+                  href="/trips/new"
+                  className="btn-brand flex h-11 items-center justify-center rounded-[14px] text-sm font-semibold"
+                >
+                  + Chuyến đi mới
+                </Link>
+                <SignOutButton className="py-2" />
               </div>
-              <HeroCard trip={focus} now={now} />
-            </>
-          )}
-
-          {others.length > 0 && (
-            <section className="flex flex-col gap-2.5">
-              <h2 className="text-[17px] font-bold">Sắp tới</h2>
-              {others.map((t) => (
-                <TripRow key={t.id} trip={t} now={now} />
-              ))}
-            </section>
-          )}
-
-          {past.length > 0 && (
-            <section className="flex flex-col gap-2.5">
-              <h2 className="text-[17px] font-bold">Đã đi</h2>
-              {past.map((t) => (
-                <TripRow key={t.id} trip={t} now={now} />
-              ))}
-            </section>
-          )}
+            }
+          >
+            {(others.length > 0 || past.length > 0) && (
+              <div className="grid grid-cols-2 gap-5">
+                {others.length > 0 && (
+                  <section className="flex flex-col gap-2.5">
+                    <h2 className="text-[17px] font-bold">Sắp tới</h2>
+                    {others.map((t) => (
+                      <TripRow key={t.id} trip={t} now={now} />
+                    ))}
+                  </section>
+                )}
+                {past.length > 0 && (
+                  <section className="flex flex-col gap-2.5">
+                    <h2 className="text-[17px] font-bold">Đã đi</h2>
+                    {past.map((t) => (
+                      <TripRow key={t.id} trip={t} now={now} />
+                    ))}
+                  </section>
+                )}
+              </div>
+            )}
+          </TripOverview>
         </div>
       )}
-      <SignOutButton />
-      <BottomNav focus={focus} />
+
+      {/* Phone layout; on desktop the overview above replaces it when there is a trip in focus. */}
+      <div className={focus ? "lg:hidden" : undefined}>
+        <header className="mb-[18px] flex flex-col gap-0.5 pt-3">
+          <span className="text-sm text-muted">{now ? greeting(now) : "Xin chào"}</span>
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight">Chuyến đi của mình</h1>
+          <span className="text-sm text-muted">{subtitle}</span>
+        </header>
+
+        {trips === null ? (
+          <p className="text-muted">Đang tải…</p>
+        ) : trips.length === 0 ? (
+          <div className="glass rounded-3xl p-8 text-center">
+            <p className="font-semibold">Chưa có chuyến đi nào</p>
+            <p className="mt-1 text-sm text-muted">
+              Tạo chuyến đầu tiên, app sẽ tự lập danh sách đồ cần mang và việc cần làm.
+            </p>
+            <Link
+              href="/trips/new"
+              className="btn-brand mt-4 inline-block rounded-full px-5 py-2.5 text-sm font-semibold"
+            >
+              Tạo chuyến đi
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-[18px]">
+            {focus && (
+              <>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <StatTile icon={<ClockIcon />} value={focus.itinerary.length} label="Hoạt động" />
+                  <StatTile icon={<UsersIcon />} value={focus.members.length} label="Thành viên" />
+                  <StatTile
+                    icon={<ChecklistIcon size={16} />}
+                    value={focus.tasks.filter((t) => !t.done).length}
+                    label="Việc còn lại"
+                  />
+                </div>
+                <HeroCard trip={focus} now={now} />
+              </>
+            )}
+
+            {others.length > 0 && (
+              <section className="flex flex-col gap-2.5">
+                <h2 className="text-[17px] font-bold">Sắp tới</h2>
+                {others.map((t) => (
+                  <TripRow key={t.id} trip={t} now={now} />
+                ))}
+              </section>
+            )}
+
+            {past.length > 0 && (
+              <section className="flex flex-col gap-2.5">
+                <h2 className="text-[17px] font-bold">Đã đi</h2>
+                {past.map((t) => (
+                  <TripRow key={t.id} trip={t} now={now} />
+                ))}
+              </section>
+            )}
+          </div>
+        )}
+        <SignOutButton />
+      </div>
+      <div className={focus ? "lg:hidden" : undefined}>
+        <BottomNav focus={focus} />
+      </div>
     </main>
   );
 }

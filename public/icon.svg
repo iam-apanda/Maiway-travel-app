@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#5fb4b7"/>
-  <path d="M256 104c-62 0-112 50-112 112 0 84 112 192 112 192s112-108 112-192c0-62-50-112-112-112z" fill="#ffffff"/>
-  <circle cx="256" cy="216" r="44" fill="#5fb4b7"/>
+  <!-- Maiway app icon: the cloud "M" mark in ink on Aqua Splash. -->
+  <rect width="512" height="512" rx="112" fill="#85ced1"/>
+  <g transform="translate(76 76) scale(3.6)">
+    <path d="M12 74 L12 44 C12 25 44 25 44 44 L44 52 C44 60 52 60 52 52 L52 44 C52 25 84 25 84 44 L84 60 C84 73 98 73 97 62 C96.5 56 90 56 89 60" fill="none" stroke="#102a2a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

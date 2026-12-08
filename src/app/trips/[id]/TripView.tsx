@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ExpensesTab } from "@/components/ExpensesTab";
 import { ChevronLeft, MapIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
 import { TransportForm } from "@/components/TransportForm";
@@ -32,8 +33,8 @@ import {
 import type { PackingCategory, PackingItem, Task, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
-type Tab = "tasks" | "plan" | "packing" | "info";
-const TABS: Tab[] = ["tasks", "plan", "packing", "info"];
+type Tab = "tasks" | "plan" | "money" | "packing" | "info";
+const TABS: Tab[] = ["tasks", "plan", "money", "packing", "info"];
 
 export default function TripView() {
   const { id } = useParams<{ id: string }>();
@@ -105,10 +106,12 @@ export default function TripView() {
       </header>
 
       <nav className="sticky top-0 z-10 -mx-4 mb-4 px-4 py-2">
-        <div className="glass grid grid-cols-4 gap-1 rounded-[20px] p-1.5 text-sm font-medium">
+        {/* Tabs size to their labels; on very narrow phones the bar scrolls sideways. */}
+        <div className="glass flex gap-0.5 overflow-x-auto rounded-[20px] p-1.5 text-xs font-medium">
           {(
             [
               ["plan", "Lịch trình"],
+              ["money", "Chi phí"],
               ["tasks", `Việc (${tasksLeft})`],
               ["packing", `Đồ (${packLeft})`],
               ["info", "Chuyến đi"],
@@ -119,7 +122,7 @@ export default function TripView() {
               type="button"
               onClick={() => setTab(key)}
               aria-pressed={tab === key}
-              className={`rounded-[15px] py-2.5 transition-colors ${
+              className={`flex-auto shrink-0 rounded-[15px] px-1 py-2.5 whitespace-nowrap transition-colors ${
                 tab === key ? "btn-brand font-semibold" : "text-muted"
               }`}
             >
@@ -131,6 +134,7 @@ export default function TripView() {
 
       {tab === "tasks" && <TasksTab trip={trip} />}
       {tab === "plan" && <ItineraryTab trip={trip} />}
+      {tab === "money" && <ExpensesTab trip={trip} />}
       {tab === "packing" && <PackingTab trip={trip} />}
       {tab === "info" && <InfoTab trip={trip} />}
     </main>
