@@ -1,0 +1,130 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Field, inputClass } from "@/components/ui";
+import { resetStore } from "@/lib/store";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
+
+export default function LoginForm({ linkError }: { linkError: boolean }) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(
+    linkError
+      ? "Link đăng nhập không dùng được: link phải mở trên đúng trình duyệt đã bấm gửi mã, và chỉ dùng được một lần. Hãy nhập mã 6 số trong email, hoặc gửi lại mã."
+      : "",
+  );
+
+  const sendCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    setBusy(false);
+    if (error) return setError(error.message);
+    setStep("code");
+  };
+
+  const verify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const { error } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: code.trim(),
+      type: "email",
+    });
+    setBusy(false);
+    if (error)
+      return setError(
+        `Mã không đúng hoặc đã hết hạn. Thử lại hoặc gửi mã mới. (Chi tiết: ${error.message})`,
+      );
+    resetStore();
+    router.replace("/");
+    router.refresh();
+  };
+
+  return (
+    <main className="pt-12">
+      <div className="mb-8 text-center">
+        <img src="/icon.svg" alt="" className="mx-auto mb-4 size-16" />
+        <h1 className="text-2xl font-bold">Lịch trình</h1>
+        <p className="mt-1 text-sm text-muted">Lên kế hoạch và ghi lại chuyến đi của bạn</p>
+      </div>
+
+      {step === "email" ? (
+        <form onSubmit={sendCode} className="space-y-4">
+          <Field label="Email">
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              className={inputClass}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ban@example.com"
+            />
+          </Field>
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-2xl bg-accent py-3.5 font-semibold text-accent-fg disabled:opacity-60"
+          >
+            {busy ? "Đang gửi…" : "Gửi mã đăng nhập"}
+          </button>
+          <p className="text-center text-xs text-muted">
+            Không cần mật khẩu. Lần đầu dùng email này sẽ tự tạo tài khoản.
+          </p>
+        </form>
+      ) : (
+        <form onSubmit={verify} className="space-y-4">
+          <p className="rounded-xl bg-accent-soft p-3.5 text-sm">
+            Đã gửi email tới <b>{email}</b>. Nhập mã trong email, hoặc bấm vào link trong email
+            trên chính thiết bị này.
+          </p>
+          <Field label="Mã đăng nhập">
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              className={`${inputClass} text-center text-xl tracking-[0.4em]`}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              maxLength={10}
+            />
+          </Field>
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-2xl bg-accent py-3.5 font-semibold text-accent-fg disabled:opacity-60"
+          >
+            {busy ? "Đang kiểm tra…" : "Đăng nhập"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStep("email");
+              setCode("");
+              setError("");
+            }}
+            className="w-full py-2 text-sm text-muted"
+          >
+            Đổi email / gửi lại mã
+          </button>
+        </form>
+      )}
+
+      {error && (
+        <p className="mt-4 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>
+      )}
+    </main>
+  );
+}

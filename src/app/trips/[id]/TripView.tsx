@@ -1,0 +1,352 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { TransportForm } from "@/components/TransportForm";
+import { Check, Field, Progress, inputClass } from "@/components/ui";
+import { formatDateTime, formatRange, formatRelative, parseLocal } from "@/lib/datetime";
+import {
+  addPackingItem,
+  addTask,
+  addTransport,
+  deleteTrip,
+  removePackingItem,
+  removeTask,
+  removeTransport,
+  setPackingDone,
+  setTaskDone,
+  useTrip,
+} from "@/lib/store";
+import {
+  CATEGORY_LABEL,
+  CATEGORY_ORDER,
+  MODE_LABEL,
+  TAG_LABEL,
+  TRAVEL_TYPE_LABEL,
+} from "@/lib/templates";
+import type { PackingCategory, PackingItem, Task, Trip } from "@/lib/types";
+import { useNow } from "@/lib/useNow";
+
+type Tab = "tasks" | "packing" | "info";
+
+export default function TripView() {
+  const { id } = useParams<{ id: string }>();
+  const trip = useTrip(id);
+  const [tab, setTab] = useState<Tab>("tasks");
+
+  if (trip === undefined) return <p className="text-muted">Đang tải…</p>;
+  if (trip === null)
+    return (
+      <div className="pt-10 text-center">
+        <p className="font-semibold">Không tìm thấy chuyến đi này</p>
+        <Link href="/" className="mt-3 inline-block text-accent underline">
+          Về danh sách chuyến đi
+        </Link>
+      </div>
+    );
+
+  const tasksLeft = trip.tasks.filter((t) => !t.done).length;
+  const packLeft = trip.packing.filter((p) => !p.done).length;
+
+  return (
+    <main>
+      <header className="mb-4">
+        <Link href="/" className="mb-3 inline-block rounded-full border border-line bg-card px-3 py-1.5 text-sm">
+          ← Chuyến đi
+        </Link>
+        <h1 className="text-2xl font-bold">{trip.name}</h1>
+        <p className="text-sm text-muted">
+          {trip.destination && `${trip.destination} · `}
+          {formatRange(trip.startDate, trip.endDate)}
+        </p>
+      </header>
+
+      <nav className="sticky top-0 z-10 -mx-4 mb-4 bg-bg/95 px-4 py-2 backdrop-blur">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-card p-1 text-sm font-medium">
+          {(
+            [
+              ["tasks", `Việc (${tasksLeft})`],
+              ["packing", `Đồ (${packLeft})`],
+              ["info", "Chuyến đi"],
+            ] as [Tab, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              aria-pressed={tab === key}
+              className={`rounded-xl py-2.5 transition-colors ${
+                tab === key ? "bg-accent text-accent-fg" : "text-muted"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {tab === "tasks" && <TasksTab trip={trip} />}
+      {tab === "packing" && <PackingTab trip={trip} />}
+      {tab === "info" && <InfoTab trip={trip} />}
+    </main>
+  );
+}
+
+/* ---------- Tasks ---------- */
+
+function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
+  const [open, setOpen] = useState(false);
+  const overdue = !task.done && !!task.dueAt && now > 0 && parseLocal(task.dueAt).getTime() < now;
+  const toggle = () => setTaskDone(trip.id, task.id, !task.done);
+  const remove = () => removeTask(trip.id, task.id);
+
+  return (
+    <li className="rounded-2xl border border-line bg-card p-3.5">
+      <div className="flex gap-3">
+        <Check checked={task.done} onChange={toggle} label={task.text} />
+        <div className="min-w-0 flex-1">
+          <p className={task.done ? "text-muted line-through" : "font-medium"}>{task.text}</p>
+          {task.dueAt && (
+            <p className={`text-xs ${overdue ? "font-semibold text-danger" : "text-muted"}`}>
+              {formatDateTime(task.dueAt)}
+              {!task.done && now > 0 && ` · ${formatRelative(task.dueAt, now)}`}
+            </p>
+          )}
+          {task.details && task.details.length > 0 && (
+            <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-xs font-medium text-accent">
+              {open ? "Ẩn lưu ý" : `Xem ${task.details.length} lưu ý`}
+            </button>
+          )}
+          {open && task.details && (
+            <ul className="mt-2 list-disc space-y-1 rounded-xl bg-warn-soft py-2.5 pr-3 pl-7 text-sm">
+              {task.details.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {!task.transportId && (
+          <button type="button" onClick={remove} aria-label="Xoá việc" className="self-start px-1 text-lg text-muted">
+            ×
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function TasksTab({ trip }: { trip: Trip }) {
+  const now = useNow();
+  const [text, setText] = useState("");
+  const [dueAt, setDueAt] = useState("");
+
+  const sorted = [...trip.tasks].sort((a, b) =>
+    (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999"),
+  );
+  const todo = sorted.filter((t) => !t.done);
+  const done = sorted.filter((t) => t.done);
+
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    addTask(trip.id, { text: text.trim(), dueAt: dueAt || undefined });
+    setText("");
+    setDueAt("");
+  };
+
+  return (
+    <div className="space-y-5">
+      <Progress done={done.length} total={trip.tasks.length} />
+      {todo.length === 0 ? (
+        <p className="rounded-2xl bg-accent-soft p-4 text-center text-sm text-accent">
+          Đã xong hết việc cần làm.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {todo.map((t) => (
+            <TaskRow key={t.id} trip={trip} task={t} now={now} />
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={add} className="space-y-3 rounded-2xl border border-dashed border-line p-4">
+        <Field label="Thêm việc cần làm">
+          <input className={inputClass} value={text} onChange={(e) => setText(e.target.value)} placeholder="Đổi tiền, mua SIM…" />
+        </Field>
+        <Field label="Nhắc lúc (không bắt buộc)">
+          <input type="datetime-local" className={inputClass} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+        </Field>
+        <button type="submit" className="w-full rounded-xl bg-accent py-3 font-semibold text-accent-fg">
+          Thêm
+        </button>
+      </form>
+
+      {done.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-muted">Đã xong ({done.length})</h2>
+          <ul className="space-y-2">
+            {done.map((t) => (
+              <TaskRow key={t.id} trip={trip} task={t} now={now} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Packing ---------- */
+
+function PackingTab({ trip }: { trip: Trip }) {
+  const [text, setText] = useState("");
+  const [category, setCategory] = useState<PackingCategory>("other");
+  const doneCount = trip.packing.filter((p) => p.done).length;
+
+  const toggle = (item: PackingItem) => setPackingDone(trip.id, item.id, !item.done);
+  const remove = (itemId: string) => removePackingItem(trip.id, itemId);
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    addPackingItem(trip.id, { text: text.trim(), category });
+    setText("");
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="mb-1.5 text-sm text-muted">
+          Đã chuẩn bị {doneCount}/{trip.packing.length} món
+        </p>
+        <Progress done={doneCount} total={trip.packing.length} />
+      </div>
+
+      {CATEGORY_ORDER.map((cat) => {
+        const items = trip.packing.filter((p) => p.category === cat);
+        if (items.length === 0) return null;
+        return (
+          <section key={cat}>
+            <h2 className="mb-2 text-sm font-semibold text-muted">
+              {CATEGORY_LABEL[cat]} · {items.filter((i) => i.done).length}/{items.length}
+            </h2>
+            <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
+              {items.map((item) => (
+                <li key={item.id} className="flex items-start gap-3 px-3.5 py-3">
+                  <Check checked={item.done} onChange={() => toggle(item)} label={item.text} />
+                  <span className={`flex-1 ${item.done ? "text-muted line-through" : ""}`}>{item.text}</span>
+                  <button type="button" onClick={() => remove(item.id)} aria-label={`Xoá ${item.text}`} className="px-1 text-lg text-muted">
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      <form onSubmit={add} className="space-y-3 rounded-2xl border border-dashed border-line p-4">
+        <Field label="Thêm đồ cần mang">
+          <input className={inputClass} value={text} onChange={(e) => setText(e.target.value)} placeholder="Máy ảnh, kính bơi…" />
+        </Field>
+        <Field label="Nhóm">
+          <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as PackingCategory)}>
+            {CATEGORY_ORDER.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABEL[c]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button type="submit" className="w-full rounded-xl bg-accent py-3 font-semibold text-accent-fg">
+          Thêm
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/* ---------- Trip info ---------- */
+
+function InfoTab({ trip }: { trip: Trip }) {
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const legs = [...trip.transports].sort((a, b) => a.departAt.localeCompare(b.departAt));
+
+  return (
+    <div className="space-y-6">
+      <section>
+        <h2 className="mb-2 text-sm font-semibold text-muted">Di chuyển</h2>
+        {legs.length === 0 && <p className="mb-3 text-sm text-muted">Chưa có chặng nào.</p>}
+        <ul className="mb-3 space-y-2">
+          {legs.map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3.5 py-3">
+              <span>
+                <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
+                <span className="block text-sm text-muted">{formatDateTime(t.departAt)}</span>
+              </span>
+              <button
+                type="button"
+                className="px-2 text-sm text-danger"
+                onClick={() => {
+                  if (confirm("Xoá chặng này và các nhắc việc đi kèm?")) removeTransport(trip.id, t.id);
+                }}
+              >
+                Xoá
+              </button>
+            </li>
+          ))}
+        </ul>
+        {adding ? (
+          <TransportForm
+            defaultDate={trip.startDate}
+            onAdd={(t) => {
+              addTransport(trip.id, t);
+              setAdding(false);
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="w-full rounded-2xl border border-dashed border-line py-3 font-medium text-accent"
+          >
+            + Thêm chặng di chuyển
+          </button>
+        )}
+      </section>
+
+      <section className="space-y-1 rounded-2xl border border-line bg-card p-4 text-sm">
+        <p>
+          <span className="text-muted">Đi cùng: </span>
+          {TRAVEL_TYPE_LABEL[trip.travelType]}
+        </p>
+        {trip.members.length > 1 && (
+          <p>
+            <span className="text-muted">Thành viên: </span>
+            {trip.members.map((m) => m.name).join(", ")}
+          </p>
+        )}
+        {trip.tags.length > 0 && (
+          <p>
+            <span className="text-muted">Kiểu chuyến: </span>
+            {trip.tags.map((t) => TAG_LABEL[t]).join(", ")}
+          </p>
+        )}
+      </section>
+
+      <button
+        type="button"
+        className="w-full rounded-2xl border border-danger/40 py-3 font-medium text-danger"
+        onClick={() => {
+          if (confirm(`Xoá chuyến "${trip.name}"? Không thể hoàn tác.`)) {
+            deleteTrip(trip.id);
+            router.push("/");
+          }
+        }}
+      >
+        Xoá chuyến đi
+      </button>
+    </div>
+  );
+}
