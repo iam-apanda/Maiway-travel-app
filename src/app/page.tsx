@@ -13,8 +13,10 @@ import {
   PlusIcon,
   UsersIcon,
 } from "@/components/icons";
+import { DestinationIcon } from "@/components/DestinationIcon";
 import { IconBadge, Pill } from "@/components/ui";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
+import { DESTINATION_SHORT, destinationType } from "@/lib/destination";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
 import { resetStore, useTrips } from "@/lib/store";
 import { TRAVEL_TYPE_LABEL } from "@/lib/templates";
@@ -73,17 +75,20 @@ function HeroCard({ trip, now }: { trip: Trip; now: number }) {
       className="hero-card flex flex-col gap-3 rounded-3xl px-5 py-[18px] active:scale-[0.99]"
     >
       <div className="flex items-center justify-between">
-        <span className="rounded-full bg-white/50 px-2.5 py-1 text-xs font-semibold">
+        <span className="rounded-full bg-[var(--hero-chip)] px-2.5 py-1 text-xs font-semibold">
           {status} · {shortRange(trip.startDate, trip.endDate)}
         </span>
-        <span className="flex size-9 items-center justify-center rounded-full bg-white/85">
+        <span className="flex size-9 items-center justify-center rounded-full bg-white/85 text-on-brand">
           <ChevronRight />
         </span>
       </div>
       <div className="flex flex-col gap-0.5">
-        <span className="truncate text-[28px] leading-tight font-bold tracking-tight">
-          {trip.destination || trip.name}
-        </span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <DestinationIcon type={destinationType(trip)} size={36} />
+          <span className="truncate text-[28px] leading-tight font-bold tracking-tight">
+            {trip.destination || trip.name}
+          </span>
+        </div>
         <span className="truncate text-sm">
           {next
             ? `Tiếp theo ${next.start.slice(11, 16)} · ${next.title}`
@@ -93,8 +98,8 @@ function HeroCard({ trip, now }: { trip: Trip; now: number }) {
         </span>
       </div>
       <div className="flex items-center gap-2.5">
-        <div className="h-2 flex-1 rounded-full bg-[rgba(14,43,43,0.12)]" aria-hidden>
-          <div className="h-2 rounded-full bg-white" style={{ width: `${pct}%` }} />
+        <div className="h-2 flex-1 rounded-full bg-[var(--hero-track)]" aria-hidden>
+          <div className="bar-brand h-2 rounded-full" style={{ width: `${pct}%` }} />
         </div>
         <span className="text-[13px] font-semibold">
           Việc {tasksDone}/{trip.tasks.length}
@@ -110,20 +115,18 @@ function TripRow({ trip, now }: { trip: Trip; now: number }) {
   const overdue = trip.tasks.filter(
     (t) => !t.done && t.dueAt && parseLocal(t.dueAt).getTime() < now,
   ).length;
-  const year = parseLocal(trip.endDate).getFullYear();
+  const type = destinationType(trip);
 
   return (
     <Link
       href={`/trips/${trip.id}`}
       className="glass-card flex items-center gap-3.5 rounded-[18px] p-3 active:scale-[0.99]"
     >
-      <span className="flex size-[52px] shrink-0 items-center justify-center rounded-[14px] bg-brand/35 text-lg font-bold text-accent">
-        {(trip.destination || trip.name).trim().charAt(0).toUpperCase()}
-      </span>
+      <DestinationIcon type={type} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{trip.destination || trip.name}</p>
         <p className="truncate text-[13px] text-muted">
-          {shortRange(trip.startDate, trip.endDate)}/{year} · {trip.members.length} người
+          {DESTINATION_SHORT[type]} · {shortRange(trip.startDate, trip.endDate)} · {trip.members.length} người
         </p>
       </div>
       {overdue > 0 ? (

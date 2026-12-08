@@ -70,7 +70,7 @@ export function Progress({ done, total }: { done: number; total: number }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-brand/25" aria-hidden>
-      <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${pct}%` }} />
+      <div className="h-full bar-brand rounded-full transition-all" style={{ width: `${pct}%` }} />
     </div>
   );
 }
