@@ -1,26 +1,152 @@
 @import "tailwindcss";
 
+/*
+ * Palette from the "Travel App – UI Mockup" design: a cool near-white ground,
+ * warm frosted-glass cards and a soft aqua brand colour (#85CED1).
+ * `accent` is the deep teal used for text and links (it passes 4.5:1 on the
+ * ground); `brand` is the light aqua used for fills, with dark text on it.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --bg: #f9fafa;
+  --card: #f4f3ef;
+  --fg: #102a2a;
+  --muted: #4a6362;
+  --line: #dde4e3;
+  --accent: #24696c;
+  --accent-fg: #ffffff;
+  --accent-soft: #d6eff0;
+  --brand: #85ced1;
+  --brand-light: #a9dee0;
+  --brand-strong: #6cc0c3;
+  --brand-deep: #5fb4b7;
+  --on-brand: #0e2b2b;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --warn: #8f5206;
+  --warn-soft: #fdf3e1;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --glass-bg: rgba(240, 238, 233, 0.55);
+  --glass-solid-bg: rgba(240, 238, 233, 0.9);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 10px 28px rgba(40, 110, 112, 0.1);
+  --glow-opacity: 0.22;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0f1717;
+    --card: #182222;
+    --fg: #e8efee;
+    --muted: #9db3b1;
+    --line: #283535;
+    --accent: #85ced1;
+    --accent-fg: #0e2b2b;
+    --accent-soft: #173233;
+    --on-brand: #0e2b2b;
+    --danger: #f97066;
+    --danger-soft: #3a1d1a;
+    --warn: #f5a524;
+    --warn-soft: #3a2a10;
+
+    --glass-bg: rgba(30, 44, 44, 0.55);
+    --glass-solid-bg: rgba(28, 40, 40, 0.9);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    --glow-opacity: 0.12;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-brand: var(--brand);
+  --color-brand-light: var(--brand-light);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand: var(--on-brand);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-sans: var(--font-vn);
+}
+
+/* Frosted panel: stats tiles, tab bars, nav. */
+@utility glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Denser card for list rows, so text stays easy to read over the glow. */
+@utility glass-card {
+  background: var(--glass-solid-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* The big aqua "current trip" card. */
+@utility hero-card {
+  background: linear-gradient(135deg, var(--brand-light) 0%, var(--brand) 45%, var(--brand-deep) 100%);
+  color: var(--on-brand);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 16px 36px rgba(133, 206, 209, 0.45);
+}
+
+/* Primary buttons. */
+@utility btn-brand {
+  background: linear-gradient(135deg, var(--brand-light), var(--brand-strong));
+  color: var(--on-brand);
+  box-shadow: 0 8px 20px rgba(133, 206, 209, 0.55);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Two soft aqua glows behind everything, as in the design. */
+.app-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.app-glow::before,
+.app-glow::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: var(--brand);
+  opacity: var(--glow-opacity);
+}
+.app-glow::before {
+  top: -110px;
+  right: -90px;
+  width: 340px;
+  height: 340px;
+  filter: blur(80px);
+}
+.app-glow::after {
+  top: 420px;
+  left: -140px;
+  width: 320px;
+  height: 320px;
+  filter: blur(90px);
+  opacity: calc(var(--glow-opacity) * 0.7);
+}
+
+input,
+select,
+textarea {
+  font-size: 16px; /* stops iOS from zooming into fields */
 }
