@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ChevronLeft, MapIcon } from "@/components/icons";
+import { ItineraryTab } from "@/components/ItineraryTab";
 import { TransportForm } from "@/components/TransportForm";
-import { Check, Field, Progress, inputClass } from "@/components/ui";
-import { formatDateTime, formatRange, formatRelative, parseLocal } from "@/lib/datetime";
+import { Check, Field, Progress, circleButtonClass, inputClass } from "@/components/ui";
+import { formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
+import { isOngoing, tripDays } from "@/lib/itinerary";
+import { placeUrl } from "@/lib/maps";
 import {
   addPackingItem,
   addTask,
@@ -28,12 +32,19 @@ import {
 import type { PackingCategory, PackingItem, Task, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
-type Tab = "tasks" | "packing" | "info";
+type Tab = "tasks" | "plan" | "packing" | "info";
+const TABS: Tab[] = ["tasks", "plan", "packing", "info"];
 
 export default function TripView() {
   const { id } = useParams<{ id: string }>();
   const trip = useTrip(id);
-  const [tab, setTab] = useState<Tab>("tasks");
+  const now = useNow();
+  const asked = useSearchParams().get("tab");
+  const [picked, setTab] = useState<Tab | null>(null);
+  // ?tab=… from the home screen shortcuts; otherwise the day plan while travelling.
+  const tab: Tab =
+    picked ??
+    (TABS.includes(asked as Tab) ? (asked as Tab) : trip && now && isOngoing(trip, now) ? "plan" : "tasks");
 
   if (trip === undefined) return <p className="text-muted">Đang tải…</p>;
   if (trip === null)
@@ -48,24 +59,56 @@ export default function TripView() {
 
   const tasksLeft = trip.tasks.filter((t) => !t.done).length;
   const packLeft = trip.packing.filter((p) => !p.done).length;
+  const days = tripDays(trip.startDate, trip.endDate);
+  const dayNo = now && isOngoing(trip, now) ? days.indexOf(toLocal(new Date(now)).slice(0, 10)) + 1 : 0;
 
   return (
     <main>
-      <header className="mb-4">
-        <Link href="/" className="mb-3 inline-block rounded-full border border-line bg-card px-3 py-1.5 text-sm">
-          ← Chuyến đi
-        </Link>
-        <h1 className="text-2xl font-bold">{trip.name}</h1>
-        <p className="text-sm text-muted">
-          {trip.destination && `${trip.destination} · `}
-          {formatRange(trip.startDate, trip.endDate)}
-        </p>
+      <header className="mb-3.5 flex flex-col gap-3.5 pt-2">
+        <div className="flex items-center gap-3">
+          <Link href="/" aria-label="Về danh sách chuyến đi" className={circleButtonClass}>
+            <ChevronLeft />
+          </Link>
+          <div className="min-w-0 flex-1 text-center">
+            <h1 className="truncate text-lg font-bold">{trip.name}</h1>
+            <p className="truncate text-[13px] text-muted">
+              {trip.destination && `${trip.destination} · `}
+              {formatShortRange(trip.startDate, trip.endDate)} · {days.length} ngày
+              {trip.members.length > 1 && ` · ${trip.members.length} người`}
+            </p>
+          </div>
+          {trip.destination ? (
+            <a
+              href={placeUrl(trip.destination)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Xem ${trip.destination} trên bản đồ`}
+              className={circleButtonClass}
+            >
+              <MapIcon />
+            </a>
+          ) : (
+            <span className="size-11 shrink-0" aria-hidden />
+          )}
+        </div>
+        {dayNo > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-xs text-muted">
+              <span>Tiến độ chuyến đi</span>
+              <span>
+                Ngày {dayNo} / {days.length}
+              </span>
+            </div>
+            <Progress done={dayNo} total={days.length} />
+          </div>
+        )}
       </header>
 
-      <nav className="sticky top-0 z-10 -mx-4 mb-4 bg-bg/95 px-4 py-2 backdrop-blur">
-        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-card p-1 text-sm font-medium">
+      <nav className="sticky top-0 z-10 -mx-4 mb-4 px-4 py-2">
+        <div className="glass grid grid-cols-4 gap-1 rounded-[20px] p-1.5 text-sm font-medium">
           {(
             [
+              ["plan", "Lịch trình"],
               ["tasks", `Việc (${tasksLeft})`],
               ["packing", `Đồ (${packLeft})`],
               ["info", "Chuyến đi"],
@@ -76,8 +119,8 @@ export default function TripView() {
               type="button"
               onClick={() => setTab(key)}
               aria-pressed={tab === key}
-              className={`rounded-xl py-2.5 transition-colors ${
-                tab === key ? "bg-accent text-accent-fg" : "text-muted"
+              className={`rounded-[15px] py-2.5 transition-colors ${
+                tab === key ? "btn-brand font-semibold" : "text-muted"
               }`}
             >
               {label}
@@ -87,6 +130,7 @@ export default function TripView() {
       </nav>
 
       {tab === "tasks" && <TasksTab trip={trip} />}
+      {tab === "plan" && <ItineraryTab trip={trip} />}
       {tab === "packing" && <PackingTab trip={trip} />}
       {tab === "info" && <InfoTab trip={trip} />}
     </main>
@@ -102,7 +146,7 @@ function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
   const remove = () => removeTask(trip.id, task.id);
 
   return (
-    <li className="rounded-2xl border border-line bg-card p-3.5">
+    <li className="rounded-[18px] glass-card p-3.5">
       <div className="flex gap-3">
         <Check checked={task.done} onChange={toggle} label={task.text} />
         <div className="min-w-0 flex-1">
@@ -177,7 +221,7 @@ function TasksTab({ trip }: { trip: Trip }) {
         <Field label="Nhắc lúc (không bắt buộc)">
           <input type="datetime-local" className={inputClass} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
         </Field>
-        <button type="submit" className="w-full rounded-xl bg-accent py-3 font-semibold text-accent-fg">
+        <button type="submit" className="w-full rounded-xl btn-brand py-3 font-semibold">
           Thêm
         </button>
       </form>
@@ -229,7 +273,7 @@ function PackingTab({ trip }: { trip: Trip }) {
             <h2 className="mb-2 text-sm font-semibold text-muted">
               {CATEGORY_LABEL[cat]} · {items.filter((i) => i.done).length}/{items.length}
             </h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
+            <ul className="divide-y divide-line overflow-hidden rounded-[18px] glass-card">
               {items.map((item) => (
                 <li key={item.id} className="flex items-start gap-3 px-3.5 py-3">
                   <Check checked={item.done} onChange={() => toggle(item)} label={item.text} />
@@ -257,7 +301,7 @@ function PackingTab({ trip }: { trip: Trip }) {
             ))}
           </select>
         </Field>
-        <button type="submit" className="w-full rounded-xl bg-accent py-3 font-semibold text-accent-fg">
+        <button type="submit" className="w-full rounded-xl btn-brand py-3 font-semibold">
           Thêm
         </button>
       </form>
@@ -279,7 +323,7 @@ function InfoTab({ trip }: { trip: Trip }) {
         {legs.length === 0 && <p className="mb-3 text-sm text-muted">Chưa có chặng nào.</p>}
         <ul className="mb-3 space-y-2">
           {legs.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3.5 py-3">
+            <li key={t.id} className="flex items-center justify-between gap-2 rounded-[18px] glass-card px-3.5 py-3">
               <span>
                 <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
                 <span className="block text-sm text-muted">{formatDateTime(t.departAt)}</span>
@@ -316,7 +360,7 @@ function InfoTab({ trip }: { trip: Trip }) {
         )}
       </section>
 
-      <section className="space-y-1 rounded-2xl border border-line bg-card p-4 text-sm">
+      <section className="space-y-1 rounded-[18px] glass-card p-4 text-sm">
         <p>
           <span className="text-muted">Đi cùng: </span>
           {TRAVEL_TYPE_LABEL[trip.travelType]}

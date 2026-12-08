@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Lên kế hoạch, nhắc việc và ghi lại chuyến đi",
     start_url: "/",
     display: "standalone",
-    background_color: "#f6f5f1",
-    theme_color: "#0f766e",
+    background_color: "#f9fafa",
+    theme_color: "#85ced1",
     lang: "vi",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };

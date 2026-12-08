@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { TransportForm } from "@/components/TransportForm";
-import { Chip, Field, inputClass } from "@/components/ui";
+import { ChevronLeft } from "@/components/icons";
+import { Chip, Field, circleButtonClass, inputClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/datetime";
 import { createTrip } from "@/lib/store";
 import { MODE_LABEL, TAG_LABEL, TRAVEL_TYPE_LABEL } from "@/lib/templates";
@@ -55,11 +56,11 @@ export default function NewTripPage() {
 
   return (
     <main>
-      <header className="mb-6 flex items-center gap-3">
-        <Link href="/" className="rounded-full border border-line bg-card px-3 py-1.5 text-sm">
-          ← Quay lại
+      <header className="mb-6 flex items-center gap-3 pt-2">
+        <Link href="/" aria-label="Quay lại" className={circleButtonClass}>
+          <ChevronLeft />
         </Link>
-        <h1 className="text-xl font-bold">Chuyến đi mới</h1>
+        <h1 className="flex-1 pr-14 text-center text-lg font-bold">Chuyến đi mới</h1>
       </header>
 
       <form onSubmit={submit} className="space-y-6">
@@ -90,7 +91,7 @@ export default function NewTripPage() {
             ))}
           </div>
           {travelType !== "solo" && (
-            <div className="mt-3 rounded-2xl border border-line bg-card p-4">
+            <div className="mt-3 rounded-[18px] glass-card p-4">
               <p className="mb-2 text-sm text-muted">Thành viên (dùng để chia chi phí sau này)</p>
               <div className="mb-3 flex flex-wrap gap-2">
                 {members.map((m) => (
@@ -150,7 +151,7 @@ export default function NewTripPage() {
           {transports.length > 0 && (
             <ul className="mb-3 space-y-2">
               {transports.map((t, i) => (
-                <li key={i} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-card px-3.5 py-2.5 text-sm">
+                <li key={i} className="flex items-center justify-between gap-2 rounded-xl glass-card px-3.5 py-2.5 text-sm">
                   <span>
                     <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
                     <span className="block text-muted">{formatDateTime(t.departAt)}</span>
@@ -172,7 +173,7 @@ export default function NewTripPage() {
 
         {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
 
-        <button type="submit" className="w-full rounded-2xl bg-accent py-3.5 text-base font-semibold text-accent-fg">
+        <button type="submit" className="w-full rounded-2xl btn-brand py-3.5 text-base font-semibold">
           Tạo chuyến đi
         </button>
       </form>

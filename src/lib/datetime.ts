@@ -44,6 +44,16 @@ export function formatRange(start: string, end: string): string {
   return `${startText} – ${endText} · ${days} ngày`;
 }
 
+/** "12–14/12", or "30/12–02/01" across months. */
+export function formatShortRange(start: string, end: string): string {
+  const s = parseLocal(start);
+  const e = parseLocal(end);
+  const endText = `${pad(e.getDate())}/${pad(e.getMonth() + 1)}`;
+  return s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()
+    ? `${pad(s.getDate())}–${endText}`
+    : `${pad(s.getDate())}/${pad(s.getMonth() + 1)}–${endText}`;
+}
+
 /** "còn 3 ngày", "còn 5 giờ", "quá hạn 2 giờ" */
 export function formatRelative(value: string, now: number): string {
   const diff = parseLocal(value).getTime() - now;

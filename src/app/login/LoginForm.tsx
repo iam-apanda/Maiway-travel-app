@@ -76,7 +76,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-2xl bg-accent py-3.5 font-semibold text-accent-fg disabled:opacity-60"
+            className="w-full rounded-2xl btn-brand py-3.5 font-semibold disabled:opacity-60"
           >
             {busy ? "Đang gửi…" : "Gửi mã đăng nhập"}
           </button>
@@ -104,7 +104,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-2xl bg-accent py-3.5 font-semibold text-accent-fg disabled:opacity-60"
+            className="w-full rounded-2xl btn-brand py-3.5 font-semibold disabled:opacity-60"
           >
             {busy ? "Đang kiểm tra…" : "Đăng nhập"}
           </button>
