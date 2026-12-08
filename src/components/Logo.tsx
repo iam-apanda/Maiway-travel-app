@@ -28,6 +28,19 @@ export function LogoMark({ size = 44, className = "" }: { size?: number; classNa
   );
 }
 
+/**
+ * "Maiway" written as one handwritten word, so the exit stroke of "i" runs
+ * straight into "w"; only the colour changes ("Mai" ink, "way" teal). Mixing
+ * the script with the sans body font broke that join. `size` is in px.
+ */
+export function Wordmark({ size = 32 }: { size?: number }) {
+  return (
+    <span aria-hidden className="font-script leading-none whitespace-nowrap text-fg" style={{ fontSize: size }}>
+      Mai<span className="text-accent">way</span>
+    </span>
+  );
+}
+
 /** Mark + wordmark. `size` is the wordmark's font size in px. */
 export function Logo({ size = 32 }: { size?: number }) {
   return (
@@ -36,10 +49,7 @@ export function Logo({ size = 32 }: { size?: number }) {
       <span className="text-fg" aria-hidden>
         <LogoMark size={Math.round(size * 1.4)} />
       </span>
-      <span aria-hidden className="tracking-tight whitespace-nowrap" style={{ fontSize: size }}>
-        <span className="font-script text-[1.15em] text-fg">Mai</span>
-        <span className="font-medium text-accent">way</span>
-      </span>
+      <Wordmark size={Math.round(size * 1.15)} />
     </span>
   );
 }

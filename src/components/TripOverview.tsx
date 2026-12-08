@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SettleCard } from "@/components/ExpensesTab";
 import { PinIcon, PlaneIcon } from "@/components/icons";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark, Wordmark } from "@/components/Logo";
 import { IconBadge, Pill } from "@/components/ui";
 import { formatLongDate, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
@@ -44,10 +44,8 @@ function Sidebar({ trip, footer }: { trip: Trip; footer?: ReactNode }) {
         >
           <LogoMark size={26} className="text-[#102a2a]" />
         </span>
-        <span className="leading-none whitespace-nowrap">
-          <span className="font-script text-[26px] text-fg">Mai</span>
-          <span className="text-[17px] font-medium text-accent">way</span>
-        </span>
+        <Wordmark size={26} />
+        <span className="sr-only">Maiway</span>
       </span>
       <SideLink href="/" active>
         Chuyến đi
