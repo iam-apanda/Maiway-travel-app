@@ -56,6 +56,24 @@ export interface ItineraryItem {
   note?: string;
 }
 
+/** "settle" is a repayment between members (from "Tất toán"); it is not spending. */
+export type ExpenseCategory = "stay" | "food" | "transport" | "other" | "settle";
+
+export interface Expense {
+  id: string;
+  title: string;
+  category: ExpenseCategory;
+  /** Whole đồng */
+  amount: number;
+  /** Member who paid; undefined if that member was removed */
+  paidBy?: string;
+  /** Members sharing the cost equally */
+  splitAmong: string[];
+  /** "YYYY-MM-DD" */
+  spentOn: string;
+  createdAt: string;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -71,5 +89,8 @@ export interface Trip {
   packing: PackingItem[];
   tasks: Task[];
   itinerary: ItineraryItem[];
+  /** Spending limit in đồng; undefined until set on the Chi phí tab */
+  budget?: number;
+  expenses: Expense[];
   createdAt: string;
 }

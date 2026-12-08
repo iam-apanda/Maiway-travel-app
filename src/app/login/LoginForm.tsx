@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Logo } from "@/components/Logo";
 import { Field, inputClass } from "@/components/ui";
 import { resetStore } from "@/lib/store";
 import { createClient } from "@/utils/supabase/client";
@@ -55,8 +56,10 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
   return (
     <main className="pt-12">
       <div className="mb-8 text-center">
-        <img src="/icon.svg" alt="" className="mx-auto mb-4 size-16" />
-        <h1 className="text-2xl font-bold">Lịch trình</h1>
+        <h1 className="flex justify-center">
+          <Logo size={34} />
+          <span className="sr-only">Maiway</span>
+        </h1>
         <p className="mt-1 text-sm text-muted">Lên kế hoạch và ghi lại chuyến đi của bạn</p>
       </div>
 

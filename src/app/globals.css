@@ -25,9 +25,17 @@
   --warn: #8f5206;
   --warn-soft: #fdf3e1;
 
-  --glass-bg: rgba(240, 238, 233, 0.55);
-  --glass-solid-bg: rgba(240, 238, 233, 0.9);
+  /* Clear glass: a white-to-cloud sheen over a strong blur. */
+  --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, 0.55), rgba(240, 238, 233, 0.28));
+  --glass-solid-bg: rgba(240, 238, 233, 0.55);
   --glass-border: rgba(255, 255, 255, 0.85);
+  /* Hero: aqua light pooling in the top-left corner of a glass card. */
+  --hero-bg:
+    radial-gradient(120% 100% at 0% 0%, rgba(133, 206, 209, 0.85) 0%, rgba(133, 206, 209, 0.5) 38%, rgba(240, 238, 233, 0) 75%),
+    linear-gradient(150deg, rgba(133, 206, 209, 0.35) 0%, rgba(240, 238, 233, 0.55) 60%, rgba(255, 255, 255, 0.6) 100%);
+  --hero-fg: #0e2b2b;
+  --hero-chip: rgba(255, 255, 255, 0.5);
+  --hero-track: rgba(16, 42, 42, 0.08);
   --glass-shadow: 0 10px 28px rgba(40, 110, 112, 0.1);
   --glow-opacity: 0.22;
 }
@@ -48,8 +56,14 @@
     --warn: #f5a524;
     --warn-soft: #3a2a10;
 
-    --glass-bg: rgba(30, 44, 44, 0.55);
-    --glass-solid-bg: rgba(28, 40, 40, 0.9);
+    --glass-bg: linear-gradient(140deg, rgba(44, 62, 62, 0.6), rgba(24, 36, 36, 0.4));
+    --glass-solid-bg: rgba(28, 40, 40, 0.75);
+    --hero-bg:
+      radial-gradient(120% 100% at 0% 0%, rgba(133, 206, 209, 0.45) 0%, rgba(133, 206, 209, 0.2) 40%, rgba(24, 36, 36, 0) 75%),
+      linear-gradient(150deg, rgba(40, 64, 64, 0.7), rgba(24, 36, 36, 0.6));
+    --hero-fg: #e8efee;
+    --hero-chip: rgba(255, 255, 255, 0.12);
+    --hero-track: rgba(255, 255, 255, 0.12);
     --glass-border: rgba(255, 255, 255, 0.08);
     --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     --glow-opacity: 0.12;
@@ -74,13 +88,23 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --font-sans: var(--font-vn);
+  --font-display: var(--font-heading), var(--font-vn), sans-serif;
+  --font-script: var(--font-hand), cursive;
+}
+
+/* Headings use the display face (Playpen Sans), as in the design. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
 }
 
 /* Frosted panel: stats tiles, tab bars, nav. */
 @utility glass {
   background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -92,12 +116,21 @@
   box-shadow: var(--glass-shadow);
 }
 
-/* The big aqua "current trip" card. */
+/* The big "current trip" card: glass lit with aqua from the top-left. */
 @utility hero-card {
-  background: linear-gradient(135deg, var(--brand-light) 0%, var(--brand) 45%, var(--brand-deep) 100%);
-  color: var(--on-brand);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 16px 36px rgba(133, 206, 209, 0.45);
+  background: var(--hero-bg);
+  color: var(--hero-fg);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 14px 34px rgba(40, 110, 112, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Fill of a progress bar. */
+@utility bar-brand {
+  background: linear-gradient(90deg, var(--brand), var(--brand-deep));
 }
 
 /* Primary buttons. */

@@ -44,7 +44,13 @@ export const BagIcon = ({ size }: P) => (
     <path d="M9 7V5a3 3 0 0 1 6 0v2" />
   </Svg>
 );
-export const PlusIcon = ({ size = 22 }: P) => (
+export const WalletIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <rect x="2" y="6" width="20" height="13" rx="2" />
+    <path d="M2 10h20M6 15h4" />
+  </Svg>
+);
+export const PlusIcon =({ size = 22 }: P) => (
   <Svg size={size} width={2.4}>
     <path d="M12 5v14M5 12h14" />
   </Svg>
