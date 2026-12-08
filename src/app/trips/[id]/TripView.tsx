@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExpensesTab } from "@/components/ExpensesTab";
 import { ChevronLeft, MapIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
@@ -36,12 +36,32 @@ import { useNow } from "@/lib/useNow";
 type Tab = "tasks" | "plan" | "money" | "packing" | "info";
 const TABS: Tab[] = ["tasks", "plan", "money", "packing", "info"];
 
+/** Height of the sticky tab bar: an element hidden under it counts as scrolled away. */
+const TAB_BAR_HEIGHT = 64;
+
+/** True once `el` has scrolled up out of view (or under the sticky tab bar). */
+function useScrolledAway(el: Element | null): boolean {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setAway(!entry.isIntersecting && entry.boundingClientRect.top < TAB_BAR_HEIGHT),
+      { rootMargin: `-${TAB_BAR_HEIGHT}px 0px 0px 0px` },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return away;
+}
+
 export default function TripView() {
   const { id } = useParams<{ id: string }>();
   const trip = useTrip(id);
   const now = useNow();
   const asked = useSearchParams().get("tab");
   const [picked, setTab] = useState<Tab | null>(null);
+  const [headerBack, setHeaderBack] = useState<HTMLAnchorElement | null>(null);
+  const backInBar = useScrolledAway(headerBack);
   // ?tab=… from the home screen shortcuts; otherwise the day plan while travelling.
   const tab: Tab =
     picked ??
@@ -67,7 +87,7 @@ export default function TripView() {
     <main>
       <header className="mb-3.5 flex flex-col gap-3.5 pt-2">
         <div className="flex items-center gap-3">
-          <Link href="/" aria-label="Về danh sách chuyến đi" className={circleButtonClass}>
+          <Link ref={setHeaderBack} href="/" aria-label="Về danh sách chuyến đi" className={circleButtonClass}>
             <ChevronLeft />
           </Link>
           <div className="min-w-0 flex-1 text-center">
@@ -107,7 +127,19 @@ export default function TripView() {
 
       <nav className="sticky top-0 z-10 -mx-4 mb-4 px-4 py-2">
         {/* Tabs size to their labels; on very narrow phones the bar scrolls sideways. */}
-        <div className="glass flex gap-0.5 overflow-x-auto rounded-[20px] p-1.5 text-xs font-medium">
+        <div className="glass flex items-center gap-0.5 overflow-x-auto rounded-[20px] p-1.5 text-xs font-medium">
+          {/* Slides in once the header's back button has scrolled under this bar. */}
+          <Link
+            href="/"
+            aria-label="Về danh sách chuyến đi"
+            aria-hidden={!backInBar}
+            tabIndex={backInBar ? undefined : -1}
+            className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[15px] text-fg transition-all duration-200 ${
+              backInBar ? "mr-0.5 w-9 opacity-100" : "pointer-events-none w-0 opacity-0"
+            }`}
+          >
+            <ChevronLeft />
+          </Link>
           {(
             [
               ["plan", "Lịch trình"],
