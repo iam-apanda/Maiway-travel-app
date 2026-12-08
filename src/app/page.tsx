@@ -14,6 +14,7 @@ import {
   WalletIcon,
 } from "@/components/icons";
 import { DestinationIcon } from "@/components/DestinationIcon";
+import { PhoneLoginButton } from "@/components/PhoneLoginButton";
 import { TripOverview } from "@/components/TripOverview";
 import { IconBadge, Pill } from "@/components/ui";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
@@ -243,6 +244,7 @@ export default function Home() {
                 >
                   + Chuyến đi mới
                 </Link>
+                <PhoneLoginButton className="py-2" />
                 <SignOutButton className="py-2" />
               </div>
             }
@@ -330,7 +332,10 @@ export default function Home() {
             )}
           </div>
         )}
-        <SignOutButton />
+        <div className="mt-10 flex flex-col">
+          <PhoneLoginButton />
+          <SignOutButton className="w-full py-2" />
+        </div>
       </div>
       <div className={focus ? "lg:hidden" : undefined}>
         <BottomNav focus={focus} />
