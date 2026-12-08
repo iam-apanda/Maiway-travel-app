@@ -118,6 +118,8 @@ interface ExpenseRow {
   paid_by: string | null;
   split_among: string[];
   spent_on: string;
+  /** Missing until supabase/004_expense_date_range.sql has been run */
+  spent_until?: string | null;
   created_at: string;
 }
 
@@ -129,6 +131,7 @@ const fromExpenseRow = (e: ExpenseRow): Expense => ({
   paidBy: e.paid_by ?? undefined,
   splitAmong: e.split_among,
   spentOn: e.spent_on,
+  spentUntil: e.spent_until ?? undefined,
   createdAt: e.created_at,
 });
 
@@ -141,6 +144,8 @@ const expenseRow = (tripId: string, e: Expense) => ({
   paid_by: e.paidBy ?? null,
   split_among: e.splitAmong,
   spent_on: e.spentOn,
+  // Sent only when set, so single-day expenses still save before 004_expense_date_range.sql is run.
+  ...(e.spentUntil ? { spent_until: e.spentUntil } : {}),
   created_at: e.createdAt,
 });
 
@@ -509,6 +514,7 @@ export function addExpenses(tripId: string, inputs: ExpenseInput[]) {
 }
 
 export function updateExpense(tripId: string, expenseId: string, input: ExpenseInput) {
+  const before = cache?.find((t) => t.id === tripId)?.expenses.find((x) => x.id === expenseId);
   patchTrip(tripId, (t) => ({
     ...t,
     expenses: t.expenses.map((x) => (x.id === expenseId ? { ...x, ...input } : x)),
@@ -520,6 +526,8 @@ export function updateExpense(tripId: string, expenseId: string, input: ExpenseI
     paid_by: input.paidBy ?? null,
     split_among: input.splitAmong,
     spent_on: input.spentOn,
+    // Touch the column only when a range is set or cleared (see expenseRow).
+    ...(input.spentUntil || before?.spentUntil ? { spent_until: input.spentUntil ?? null } : {}),
   };
   void persist(async () => [await supabase.from("expenses").update(changes).eq("id", expenseId)]);
 }

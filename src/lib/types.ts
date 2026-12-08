@@ -69,8 +69,10 @@ export interface Expense {
   paidBy?: string;
   /** Members sharing the cost equally */
   splitAmong: string[];
-  /** "YYYY-MM-DD" */
+  /** "YYYY-MM-DD"; the first day when the expense covers several days */
   spentOn: string;
+  /** "YYYY-MM-DD", last day of a multi-day expense (homestay, car rental…); unset for a single day */
+  spentUntil?: string;
   createdAt: string;
 }
 

@@ -13,6 +13,7 @@ import {
   isSpending,
   parseVnd,
   settleUp,
+  type Transfer,
   totalSpent,
 } from "@/lib/money";
 import { addExpenses, removeExpense, setBudget, updateExpense, useExpensesReady } from "@/lib/store";
@@ -20,6 +21,10 @@ import type { Expense, ExpenseCategory, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
 const initial = (c: ExpenseCategory) => EXPENSE_CATEGORY_LABEL[c].charAt(0);
+
+/** "CN, 20/12", or "CN, 20/12 – T3, 22/12" for an expense spanning several days. */
+const expenseDates = (e: Expense) =>
+  e.spentUntil ? `${formatDate(e.spentOn)} – ${formatDate(e.spentUntil)}` : formatDate(e.spentOn);
 
 /** Days still ahead for the budget (today included); 0 once the trip is over. */
 function daysLeft(trip: Trip, now: number) {
@@ -135,8 +140,15 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
     expense?.splitAmong ?? (trip.members.length === 1 ? [trip.members[0].id] : []),
   );
   const [spentOn, setSpentOn] = useState(expense?.spentOn ?? (days.includes(today) ? today : days[0]));
-  // An expense dated outside the trip (e.g. a deposit paid earlier) keeps its own date.
-  const dates = days.includes(spentOn) ? days : [spentOn, ...days];
+  const [spentUntil, setSpentUntil] = useState(expense?.spentUntil ?? "");
+  // An expense dated outside the trip (e.g. a deposit paid earlier) keeps its own dates.
+  const dates = [...new Set([spentOn, ...days, ...(spentUntil ? [spentUntil] : [])])].sort();
+  const laterDates = dates.filter((d) => d > spentOn);
+
+  const changeFrom = (d: string) => {
+    setSpentOn(d);
+    if (spentUntil && spentUntil <= d) setSpentUntil("");
+  };
   const [error, setError] = useState("");
 
   const pick = (ids: string[]) => {
@@ -157,7 +169,15 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
     if (!title.trim()) return setError("Nhập tên khoản chi.");
     if (!Number.isFinite(value) || value <= 0) return setError("Nhập số tiền, ví dụ 200.000 hoặc 200k.");
     if (split.length === 0) return setError("Chọn ít nhất một người chia tiền.");
-    const input = { title: title.trim(), category, amount: value, paidBy: paidBy || undefined, splitAmong: split, spentOn };
+    const input = {
+      title: title.trim(),
+      category,
+      amount: value,
+      paidBy: paidBy || undefined,
+      splitAmong: split,
+      spentOn,
+      spentUntil: spentUntil || undefined,
+    };
     if (expense) updateExpense(trip.id, expense.id, input);
     else addExpenses(trip.id, [input]);
     onDone();
@@ -175,19 +195,29 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
           autoFocus
         />
       </Field>
+      <Field label="Số tiền">
+        <input
+          className={inputClass}
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="200k"
+        />
+      </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Số tiền">
-          <input
-            className={inputClass}
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="200k"
-          />
-        </Field>
-        <Field label="Ngày">
-          <select className={inputClass} value={spentOn} onChange={(e) => setSpentOn(e.target.value)}>
+        <Field label="Từ ngày">
+          <select className={inputClass} value={spentOn} onChange={(e) => changeFrom(e.target.value)}>
             {dates.map((d) => (
+              <option key={d} value={d}>
+                {formatDate(d)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Đến ngày">
+          <select className={inputClass} value={spentUntil} onChange={(e) => setSpentUntil(e.target.value)}>
+            <option value="">Trong ngày</option>
+            {laterDates.map((d) => (
               <option key={d} value={d}>
                 {formatDate(d)}
               </option>
@@ -250,7 +280,10 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
 
 /* ---------- lists ---------- */
 
-/** Who owes whom, with "Tất toán". `className` replaces the default glass card frame. */
+/**
+ * Who owes whom. Each line has "Đã trả" to record that one repayment; "Tất toán hết"
+ * records them all. `className` replaces the default glass card frame.
+ */
 export function SettleCard({
   trip,
   className = "glass rounded-[20px] px-4 py-3.5",
@@ -262,13 +295,12 @@ export function SettleCard({
   const name = (id: string) => trip.members.find((m) => m.id === id)?.name ?? "?";
   const transfers = settleUp(trip.members, trip.expenses);
 
-  const settle = () => {
-    const list = transfers.map((t) => `${name(t.from)} → ${name(t.to)}: ${formatVnd(t.amount)}`).join("\n");
-    if (!confirm(`Ghi nhận đã trả hết?\n\n${list}`)) return;
+  /** Repayments are stored as "settle" expenses; delete one in "Gần đây" to undo it. */
+  const record = (list: Transfer[]) => {
     const today = now ? toLocal(new Date(now)).slice(0, 10) : trip.endDate;
     addExpenses(
       trip.id,
-      transfers.map((t) => ({
+      list.map((t) => ({
         title: `${name(t.from)} trả ${name(t.to)}`,
         category: "settle" as const,
         amount: t.amount,
@@ -279,17 +311,22 @@ export function SettleCard({
     );
   };
 
+  const settleAll = () => {
+    const list = transfers.map((t) => `${name(t.from)} → ${name(t.to)}: ${formatVnd(t.amount)}`).join("\n");
+    if (confirm(`Ghi nhận mọi người đã trả hết?\n\n${list}`)) record(transfers);
+  };
+
   return (
     <section className={`flex flex-col gap-2.5 ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-bold">Chia tiền nhóm</h2>
-        {transfers.length > 0 && (
+        {transfers.length > 1 && (
           <button
             type="button"
-            onClick={settle}
+            onClick={settleAll}
             className="min-h-11 rounded-full bg-brand/50 px-3 text-[13px] font-bold text-on-brand dark:bg-brand/25 dark:text-fg"
           >
-            Tất toán
+            Tất toán hết
           </button>
         )}
       </div>
@@ -298,11 +335,19 @@ export function SettleCard({
       ) : (
         <ul className="flex flex-col gap-1.5">
           {transfers.map((t) => (
-            <li key={`${t.from}-${t.to}`} className="flex justify-between gap-2 text-sm">
-              <span>
+            <li key={`${t.from}-${t.to}`} className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate">
                 {name(t.from)} → {name(t.to)}
               </span>
               <span className="font-bold tabular-nums">{formatVnd(t.amount)}</span>
+              <button
+                type="button"
+                onClick={() => record([t])}
+                aria-label={`${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
+                className="min-h-9 shrink-0 rounded-full border border-brand px-3 text-xs font-semibold text-accent"
+              >
+                Đã trả
+              </button>
             </li>
           ))}
         </ul>
@@ -319,7 +364,7 @@ function ExpenseRow({ trip, expense, onEdit }: { trip: Trip; expense: Expense; o
       : [
           payer && trip.members.length > 1 ? `${payer} trả` : undefined,
           trip.members.length > 1 ? `chia ${expense.splitAmong.length}` : undefined,
-          formatDate(expense.spentOn),
+          expenseDates(expense),
         ]
           .filter(Boolean)
           .join(" · ");
