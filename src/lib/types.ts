@@ -43,6 +43,19 @@ export interface Task {
   transportId?: string;
 }
 
+export interface ItineraryItem {
+  id: string;
+  title: string;
+  place: string;
+  /** Local date-time, "YYYY-MM-DDTHH:mm" */
+  startAt: string;
+  /** Local date-time, "YYYY-MM-DDTHH:mm" */
+  endAt: string;
+  /** Booked or cannot be moved (tour, show, table booking) */
+  isFixed: boolean;
+  note?: string;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -57,5 +70,6 @@ export interface Trip {
   transports: Transport[];
   packing: PackingItem[];
   tasks: Task[];
+  itinerary: ItineraryItem[];
   createdAt: string;
 }

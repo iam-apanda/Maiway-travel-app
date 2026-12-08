@@ -12,6 +12,7 @@ import { useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { buildGeneralTasks, buildPacking, buildTransportTasks, newId } from "./generate";
 import type {
+  ItineraryItem,
   Member,
   PackingCategory,
   PackingItem,
@@ -88,6 +89,15 @@ interface TripRow {
     details: string[] | null;
     transport_id: string | null;
   }[];
+  itinerary_items: {
+    id: string;
+    title: string;
+    place: string;
+    start_at: string;
+    end_at: string;
+    is_fixed: boolean;
+    note: string | null;
+  }[];
 }
 
 function fromRow(r: TripRow): Trip {
@@ -118,8 +128,28 @@ function fromRow(r: TripRow): Trip {
       details: t.details ?? undefined,
       transportId: t.transport_id ?? undefined,
     })),
+    itinerary: r.itinerary_items.map((i) => ({
+      id: i.id,
+      title: i.title,
+      place: i.place,
+      startAt: toLocalTime(i.start_at)!,
+      endAt: toLocalTime(i.end_at)!,
+      isFixed: i.is_fixed,
+      note: i.note ?? undefined,
+    })),
   };
 }
+
+const itineraryRow = (tripId: string, i: ItineraryItem) => ({
+  id: i.id,
+  trip_id: tripId,
+  title: i.title,
+  place: i.place,
+  start_at: i.startAt,
+  end_at: i.endAt,
+  is_fixed: i.isFixed,
+  note: i.note ?? null,
+});
 
 const memberRow = (tripId: string, m: Member) => ({ id: m.id, trip_id: tripId, name: m.name });
 const transportRow = (tripId: string, t: Transport) => ({
@@ -148,7 +178,7 @@ async function load() {
   loading = true;
   const { data, error } = await supabase
     .from("trips")
-    .select("*, trip_members(*), transports(*), packing_items(*), tasks(*)")
+    .select("*, trip_members(*), transports(*), packing_items(*), tasks(*), itinerary_items(*)")
     .order("start_date");
   loading = false;
   if (error) {
@@ -236,6 +266,7 @@ export function createTrip(input: NewTripInput): string {
       ...buildGeneralTasks(input.startDate),
       ...transports.flatMap((t) => buildTransportTasks(t, abroad)),
     ],
+    itinerary: [],
     createdAt: new Date().toISOString(),
   };
   setCache([...(cache ?? []), trip]);
@@ -329,6 +360,40 @@ export function setPackingDone(tripId: string, itemId: string, done: boolean) {
   void persist(async () => [
     await supabase.from("packing_items").update({ done }).eq("id", itemId),
   ]);
+}
+
+export type ItineraryInput = Omit<ItineraryItem, "id">;
+
+export function addItineraryItem(tripId: string, input: ItineraryInput) {
+  const item: ItineraryItem = { id: newId(), ...input };
+  patchTrip(tripId, (t) => ({ ...t, itinerary: [...t.itinerary, item] }));
+  void persist(async () => [
+    await supabase.from("itinerary_items").insert(itineraryRow(tripId, item)),
+  ]);
+}
+
+export function updateItineraryItem(tripId: string, itemId: string, input: ItineraryInput) {
+  const item: ItineraryItem = { id: itemId, ...input };
+  patchTrip(tripId, (t) => ({
+    ...t,
+    itinerary: t.itinerary.map((x) => (x.id === itemId ? item : x)),
+  }));
+  const changes = {
+    title: item.title,
+    place: item.place,
+    start_at: item.startAt,
+    end_at: item.endAt,
+    is_fixed: item.isFixed,
+    note: item.note ?? null,
+  };
+  void persist(async () => [
+    await supabase.from("itinerary_items").update(changes).eq("id", itemId),
+  ]);
+}
+
+export function removeItineraryItem(tripId: string, itemId: string) {
+  patchTrip(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((x) => x.id !== itemId) }));
+  void persist(async () => [await supabase.from("itinerary_items").delete().eq("id", itemId)]);
 }
 
 export function removePackingItem(tripId: string, itemId: string) {

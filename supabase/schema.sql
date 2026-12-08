@@ -1,4 +1,5 @@
 -- Phase 1 schema: trips, members, transport legs, packing list, tasks.
+-- Later phases add their own files: run 002_itinerary.sql after this one.
 -- Not applied yet. Run it in Supabase > SQL Editor when the app moves from
 -- on-device storage to Supabase (together with sign-in).
 -- Every table is protected by Row Level Security: a user only sees their own rows.
