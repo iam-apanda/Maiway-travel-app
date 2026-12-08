@@ -15,7 +15,7 @@ import {
   settleUp,
   totalSpent,
 } from "@/lib/money";
-import { addExpenses, removeExpense, setBudget, useExpensesReady } from "@/lib/store";
+import { addExpenses, removeExpense, setBudget, updateExpense, useExpensesReady } from "@/lib/store";
 import type { Expense, ExpenseCategory, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
@@ -119,38 +119,53 @@ function BudgetCard({ trip }: { trip: Trip }) {
   );
 }
 
-/* ---------- add expense ---------- */
+/* ---------- add or edit an expense ---------- */
 
-function ExpenseForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
+/** Adds a new expense, or edits `expense` when given. */
+function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense; onDone: () => void }) {
   const now = useNow();
   const days = tripDays(trip.startDate, trip.endDate);
   const today = now ? toLocal(new Date(now)).slice(0, 10) : "";
-  const [title, setTitle] = useState("");
-  const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState<ExpenseCategory>("food");
-  const [paidBy, setPaidBy] = useState(trip.members[0]?.id ?? "");
-  const [split, setSplit] = useState(trip.members.map((m) => m.id));
-  const [spentOn, setSpentOn] = useState(days.includes(today) ? today : days[0]);
+  const [title, setTitle] = useState(expense?.title ?? "");
+  const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
+  const [category, setCategory] = useState<ExpenseCategory>(expense?.category ?? "food");
+  const [paidBy, setPaidBy] = useState(expense?.paidBy ?? trip.members[0]?.id ?? "");
+  // A new group expense starts with nobody picked: you tap who shares it. Solo trips have just "Mình".
+  const [split, setSplit] = useState(
+    expense?.splitAmong ?? (trip.members.length === 1 ? [trip.members[0].id] : []),
+  );
+  const [spentOn, setSpentOn] = useState(expense?.spentOn ?? (days.includes(today) ? today : days[0]));
+  // An expense dated outside the trip (e.g. a deposit paid earlier) keeps its own date.
+  const dates = days.includes(spentOn) ? days : [spentOn, ...days];
   const [error, setError] = useState("");
 
-  const toggle = (id: string) =>
-    setSplit(split.includes(id) ? split.filter((x) => x !== id) : [...split, id]);
+  const pick = (ids: string[]) => {
+    setSplit(ids);
+    setError("");
+  };
+  const toggle = (id: string) => pick(split.includes(id) ? split.filter((x) => x !== id) : [...split, id]);
+  const value = parseVnd(amount);
+  const splitHint =
+    split.length === 0
+      ? "Chạm vào tên những người cùng chia khoản này."
+      : Number.isFinite(value) && value > 0
+        ? `${split.length} người chia · mỗi người ${formatVnd(Math.round(value / split.length))}`
+        : `${split.length} người chia`;
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const value = parseVnd(amount);
     if (!title.trim()) return setError("Nhập tên khoản chi.");
     if (!Number.isFinite(value) || value <= 0) return setError("Nhập số tiền, ví dụ 200.000 hoặc 200k.");
     if (split.length === 0) return setError("Chọn ít nhất một người chia tiền.");
-    addExpenses(trip.id, [
-      { title: title.trim(), category, amount: value, paidBy: paidBy || undefined, splitAmong: split, spentOn },
-    ]);
+    const input = { title: title.trim(), category, amount: value, paidBy: paidBy || undefined, splitAmong: split, spentOn };
+    if (expense) updateExpense(trip.id, expense.id, input);
+    else addExpenses(trip.id, [input]);
     onDone();
   };
 
   return (
     <form onSubmit={save} className="glass-card space-y-3 rounded-[18px] p-4 ring-1 ring-brand-strong">
-      <h3 className="font-semibold">Thêm khoản chi</h3>
+      <h3 className="font-semibold">{expense ? "Sửa khoản chi" : "Thêm khoản chi"}</h3>
       <Field label="Khoản chi">
         <input
           className={inputClass}
@@ -172,7 +187,7 @@ function ExpenseForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
         </Field>
         <Field label="Ngày">
           <select className={inputClass} value={spentOn} onChange={(e) => setSpentOn(e.target.value)}>
-            {days.map((d) => (
+            {dates.map((d) => (
               <option key={d} value={d}>
                 {formatDate(d)}
               </option>
@@ -199,7 +214,16 @@ function ExpenseForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
             </select>
           </Field>
           <div>
-            <span className="mb-1.5 block text-sm font-medium text-muted">Chia đều cho</span>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted">Ai cùng chia tiền?</span>
+              <button
+                type="button"
+                onClick={() => pick(split.length === trip.members.length ? [] : trip.members.map((m) => m.id))}
+                className="min-h-9 px-1 text-sm font-semibold text-accent"
+              >
+                {split.length === trip.members.length ? "Bỏ chọn hết" : "Cả nhóm"}
+              </button>
+            </div>
             <div className="flex flex-wrap gap-2">
               {trip.members.map((m) => (
                 <Chip key={m.id} selected={split.includes(m.id)} onClick={() => toggle(m.id)}>
@@ -207,6 +231,7 @@ function ExpenseForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
                 </Chip>
               ))}
             </div>
+            <p className="mt-1.5 text-xs text-muted">{splitHint}</p>
           </div>
         </>
       )}
@@ -286,7 +311,7 @@ export function SettleCard({
   );
 }
 
-function ExpenseRow({ trip, expense }: { trip: Trip; expense: Expense }) {
+function ExpenseRow({ trip, expense, onEdit }: { trip: Trip; expense: Expense; onEdit: () => void }) {
   const payer = trip.members.find((m) => m.id === expense.paidBy)?.name;
   const meta =
     expense.category === "settle"
@@ -301,12 +326,20 @@ function ExpenseRow({ trip, expense }: { trip: Trip; expense: Expense }) {
 
   return (
     <li className="glass-card flex items-center gap-3 rounded-2xl py-2 pr-1 pl-3">
-      <IconBadge>{initial(expense.category)}</IconBadge>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{expense.title}</p>
-        <p className="truncate text-xs text-muted">{meta}</p>
-      </div>
-      <span className="shrink-0 text-sm font-bold tabular-nums">{formatVndShort(expense.amount)}</span>
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={expense.category === "settle"}
+        aria-label={expense.category === "settle" ? undefined : `Sửa ${expense.title}`}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
+        <IconBadge>{initial(expense.category)}</IconBadge>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{expense.title}</span>
+          <span className="block truncate text-xs text-muted">{meta}</span>
+        </span>
+        <span className="shrink-0 text-sm font-bold tabular-nums">{formatVndShort(expense.amount)}</span>
+      </button>
       <button
         type="button"
         onClick={() => {
@@ -326,6 +359,7 @@ function ExpenseRow({ trip, expense }: { trip: Trip; expense: Expense }) {
 export function ExpensesTab({ trip }: { trip: Trip }) {
   const ready = useExpensesReady();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
 
   if (!ready)
     return (
@@ -366,9 +400,23 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
           <p className="text-sm text-muted">Chưa có khoản chi nào. Bấm + để ghi khoản đầu tiên.</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {recent.map((e) => (
-              <ExpenseRow key={e.id} trip={trip} expense={e} />
-            ))}
+            {recent.map((e) =>
+              editing === e.id ? (
+                <li key={e.id}>
+                  <ExpenseForm trip={trip} expense={e} onDone={() => setEditing(null)} />
+                </li>
+              ) : (
+                <ExpenseRow
+                  key={e.id}
+                  trip={trip}
+                  expense={e}
+                  onEdit={() => {
+                    setAdding(false);
+                    setEditing(e.id);
+                  }}
+                />
+              ),
+            )}
           </ul>
         )}
       </section>
@@ -378,6 +426,7 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
           <button
             type="button"
             onClick={() => {
+              setEditing(null);
               setAdding(true);
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}

@@ -39,6 +39,11 @@ export function parseVnd(text: string): number {
 
 export const isSpending = (e: Expense) => e.category !== "settle";
 
+/** True when the member paid for or shares any expense, so removing them would change who owes what. */
+export function memberInUse(expenses: Expense[], memberId: string): boolean {
+  return expenses.some((e) => e.paidBy === memberId || e.splitAmong.includes(memberId));
+}
+
 export function totalSpent(expenses: Expense[]): number {
   return expenses.filter(isSpending).reduce((sum, e) => sum + e.amount, 0);
 }

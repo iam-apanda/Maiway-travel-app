@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ExpensesTab } from "@/components/ExpensesTab";
 import { ChevronLeft, MapIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
+import { MembersCard } from "@/components/MembersCard";
 import { TransportForm } from "@/components/TransportForm";
 import { Check, Field, Progress, circleButtonClass, inputClass } from "@/components/ui";
 import { formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
@@ -28,7 +29,6 @@ import {
   CATEGORY_ORDER,
   MODE_LABEL,
   TAG_LABEL,
-  TRAVEL_TYPE_LABEL,
 } from "@/lib/templates";
 import type { PackingCategory, PackingItem, Task, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
@@ -364,24 +364,14 @@ function InfoTab({ trip }: { trip: Trip }) {
         )}
       </section>
 
-      <section className="space-y-1 rounded-[18px] glass-card p-4 text-sm">
-        <p>
-          <span className="text-muted">Đi cùng: </span>
-          {TRAVEL_TYPE_LABEL[trip.travelType]}
-        </p>
-        {trip.members.length > 1 && (
-          <p>
-            <span className="text-muted">Thành viên: </span>
-            {trip.members.map((m) => m.name).join(", ")}
-          </p>
-        )}
-        {trip.tags.length > 0 && (
-          <p>
-            <span className="text-muted">Kiểu chuyến: </span>
-            {trip.tags.map((t) => TAG_LABEL[t]).join(", ")}
-          </p>
-        )}
-      </section>
+      <MembersCard trip={trip} />
+
+      {trip.tags.length > 0 && (
+        <section className="rounded-[18px] glass-card p-4 text-sm">
+          <span className="text-muted">Kiểu chuyến: </span>
+          {trip.tags.map((t) => TAG_LABEL[t]).join(", ")}
+        </section>
+      )}
 
       <button
         type="button"

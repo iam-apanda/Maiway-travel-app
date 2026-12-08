@@ -28,6 +28,9 @@ import type {
 
 const supabase = createClient();
 
+/** The trip owner's own member row, created with every trip. */
+export const SELF_NAME = "Mình";
+
 /* ---------- cache ---------- */
 
 const listeners = new Set<() => void>();
@@ -153,7 +156,10 @@ function fromRow(r: TripRow, expenses: Expense[]): Trip {
     budget: r.budget == null ? undefined : Number(r.budget),
     expenses,
     createdAt: r.created_at,
-    members: r.trip_members.map((m) => ({ id: m.id, name: m.name })),
+    // trip_members has no order column; keep "Mình" first so it stays the default payer.
+    members: r.trip_members
+      .map((m) => ({ id: m.id, name: m.name }))
+      .sort((a, b) => Number(b.name === SELF_NAME) - Number(a.name === SELF_NAME)),
     transports: r.transports.map((t) => ({
       id: t.id,
       mode: t.mode,
@@ -459,6 +465,28 @@ export function removePackingItem(tripId: string, itemId: string) {
   void persist(async () => [await supabase.from("packing_items").delete().eq("id", itemId)]);
 }
 
+/* ---------- who is travelling ---------- */
+
+export function setTravelType(tripId: string, travelType: TravelType) {
+  patchTrip(tripId, (t) => ({ ...t, travelType }));
+  void persist(async () => [
+    await supabase.from("trips").update({ travel_type: travelType }).eq("id", tripId),
+  ]);
+}
+
+export function addMember(tripId: string, name: string) {
+  const member: Member = { id: newId(), name };
+  patchTrip(tripId, (t) => ({ ...t, members: [...t.members, member] }));
+  void persist(async () => [await supabase.from("trip_members").insert(memberRow(tripId, member))]);
+}
+
+/** Callers must make sure none of these members is used by an expense (see memberInUse). */
+export function removeMembers(tripId: string, memberIds: string[]) {
+  if (memberIds.length === 0) return;
+  patchTrip(tripId, (t) => ({ ...t, members: t.members.filter((m) => !memberIds.includes(m.id)) }));
+  void persist(async () => [await supabase.from("trip_members").delete().in("id", memberIds)]);
+}
+
 /* ---------- budget and expenses ---------- */
 
 export function setBudget(tripId: string, budget: number | undefined) {
@@ -478,6 +506,22 @@ export function addExpenses(tripId: string, inputs: ExpenseInput[]) {
   void persist(async () => [
     await supabase.from("expenses").insert(items.map((e) => expenseRow(tripId, e))),
   ]);
+}
+
+export function updateExpense(tripId: string, expenseId: string, input: ExpenseInput) {
+  patchTrip(tripId, (t) => ({
+    ...t,
+    expenses: t.expenses.map((x) => (x.id === expenseId ? { ...x, ...input } : x)),
+  }));
+  const changes = {
+    title: input.title,
+    category: input.category,
+    amount: input.amount,
+    paid_by: input.paidBy ?? null,
+    split_among: input.splitAmong,
+    spent_on: input.spentOn,
+  };
+  void persist(async () => [await supabase.from("expenses").update(changes).eq("id", expenseId)]);
 }
 
 export function removeExpense(tripId: string, expenseId: string) {
