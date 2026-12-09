@@ -11,7 +11,7 @@ type State =
   | { kind: "closed" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; svg: string; expiresAt: number };
+  | { kind: "ready"; svg: string; host: string; expiresAt: number };
 
 /** "Đăng nhập trên điện thoại": shows a QR code that signs a phone in to this account once. */
 export function PhoneLoginButton({ className = "w-full py-2" }: { className?: string }) {
@@ -26,7 +26,7 @@ export function PhoneLoginButton({ className = "w-full py-2" }: { className?: st
       if (!res.ok || !body.url) throw new Error(body.error ?? "Không tạo được mã");
       const svg = await QRCode.toString(body.url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
       setNow(Date.now());
-      setState({ kind: "ready", svg, expiresAt: Date.now() + SHOW_FOR_S * 1000 });
+      setState({ kind: "ready", svg, host: new URL(body.url).host, expiresAt: Date.now() + SHOW_FOR_S * 1000 });
     } catch (e) {
       setState({ kind: "error", message: e instanceof Error ? e.message : String(e) });
     }
@@ -94,7 +94,14 @@ export function PhoneLoginButton({ className = "w-full py-2" }: { className?: st
 
             {state.kind === "ready" && !expired && (
               <p className="mt-3 text-xs text-muted">
-                Dùng được một lần · ẩn sau {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+                Mở {state.host} · dùng được một lần · ẩn sau {Math.floor(left / 60)}:
+                {String(left % 60).padStart(2, "0")}
+              </p>
+            )}
+            {state.kind === "ready" && /^(localhost|127\.|\[::1\])/.test(state.host) && (
+              <p className="mt-2 rounded-xl bg-warn-soft px-3 py-2 text-xs text-warn">
+                Đây là bản chạy trên máy tính (localhost) nên điện thoại không mở được. Hãy tạo mã từ
+                bản đã deploy.
               </p>
             )}
             <p className="mt-2 text-xs text-muted">Đừng chia sẻ mã này: ai quét được sẽ vào được tài khoản của bạn.</p>

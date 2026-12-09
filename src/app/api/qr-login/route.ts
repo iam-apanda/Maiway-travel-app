@@ -28,7 +28,14 @@ export async function POST(request: Request) {
   if (error || !data.properties?.hashed_token)
     return Response.json({ error: error?.message ?? "Không tạo được mã" }, { status: 500 });
 
-  const url = new URL("/auth/qr", request.url);
+  // On Vercel, per-deployment URLs sit behind Vercel's own login, so a phone could not open them:
+  // in production always point the phone at the project's production domain.
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const origin =
+    process.env.VERCEL_ENV === "production" && productionHost
+      ? `https://${productionHost}`
+      : new URL(request.url).origin;
+  const url = new URL("/auth/qr", origin);
   url.searchParams.set("token_hash", data.properties.hashed_token);
   return Response.json({ url: url.toString() }, { headers: { "Cache-Control": "no-store" } });
 }
