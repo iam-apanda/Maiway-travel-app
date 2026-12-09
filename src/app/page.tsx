@@ -189,7 +189,8 @@ function SignOutButton({ className = "mt-10 w-full py-2" }: { className?: string
     <button
       type="button"
       onClick={async () => {
-        await supabase.auth.signOut();
+        // "local": sign out this device only; the default ("global") ends every device's session.
+        await supabase.auth.signOut({ scope: "local" });
         resetStore();
         router.replace("/login");
         router.refresh();

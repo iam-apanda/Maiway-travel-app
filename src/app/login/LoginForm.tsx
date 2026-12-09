@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Logo } from "@/components/Logo";
 import { Field, inputClass } from "@/components/ui";
 import { resetStore } from "@/lib/store";
@@ -9,9 +9,24 @@ import { createClient } from "@/utils/supabase/client";
 
 const supabase = createClient();
 
+const noSubscribe = () => () => {};
+
+/** Last email used to sign in on this browser, so the form can be filled in next time. */
+const EMAIL_KEY = "maiway:last-email";
+const lastEmail = () => {
+  try {
+    return localStorage.getItem(EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
 export default function LoginForm({ linkError }: { linkError: boolean }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  // The saved email is read only in the browser (the server renders ""); typing replaces it.
+  const savedEmail = useSyncExternalStore(noSubscribe, lastEmail, () => "");
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? savedEmail;
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
@@ -31,6 +46,9 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
     });
     setBusy(false);
     if (error) return setError(error.message);
+    try {
+      localStorage.setItem(EMAIL_KEY, email.trim());
+    } catch {}
     setStep("code");
   };
 
