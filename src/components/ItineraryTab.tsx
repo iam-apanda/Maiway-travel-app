@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PinIcon, PlaneIcon, PlusIcon } from "@/components/icons";
+import { ItineraryImport } from "@/components/ItineraryImport";
 import { Chip, Field, IconBadge, inputClass } from "@/components/ui";
 import { formatDate, shiftHours, toLocal } from "@/lib/datetime";
 import {
@@ -284,6 +285,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked && days.includes(picked) ? picked : days.includes(today) ? today : days[0];
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const entries = dayEntries(trip, day);
   const gaps = findGaps(entries, day);
@@ -371,15 +373,26 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
         })}
       </ul>
 
-      {!draft && (
-        <button
-          type="button"
-          onClick={addNew}
-          className="btn-brand flex h-[50px] w-full items-center justify-center gap-2 rounded-[18px] font-bold"
-        >
-          <PlusIcon size={18} />
-          Thêm hoạt động
-        </button>
+      {importing && <ItineraryImport trip={trip} onClose={() => setImporting(false)} />}
+
+      {!draft && !importing && (
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={addNew}
+            className="btn-brand flex h-[50px] w-full items-center justify-center gap-2 rounded-[18px] font-bold"
+          >
+            <PlusIcon size={18} />
+            Thêm hoạt động
+          </button>
+          <button
+            type="button"
+            onClick={() => setImporting(true)}
+            className="min-h-11 w-full text-sm font-semibold text-accent"
+          >
+            Nhập nhiều hoạt động từ Excel / CSV
+          </button>
+        </div>
       )}
     </div>
   );

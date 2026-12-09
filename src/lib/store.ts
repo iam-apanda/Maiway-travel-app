@@ -441,6 +441,24 @@ export function addItineraryItem(tripId: string, input: ItineraryInput) {
   ]);
 }
 
+/** Adds many items in one insert (all or nothing); returns their ids so the import can be undone. */
+export function addItineraryItems(tripId: string, inputs: ItineraryInput[]): string[] {
+  if (inputs.length === 0) return [];
+  const items: ItineraryItem[] = inputs.map((input) => ({ id: newId(), ...input }));
+  patchTrip(tripId, (t) => ({ ...t, itinerary: [...t.itinerary, ...items] }));
+  void persist(async () => [
+    await supabase.from("itinerary_items").insert(items.map((i) => itineraryRow(tripId, i))),
+  ]);
+  return items.map((i) => i.id);
+}
+
+export function removeItineraryItems(tripId: string, itemIds: string[]) {
+  if (itemIds.length === 0) return;
+  const ids = new Set(itemIds);
+  patchTrip(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((x) => !ids.has(x.id)) }));
+  void persist(async () => [await supabase.from("itinerary_items").delete().in("id", itemIds)]);
+}
+
 export function updateItineraryItem(tripId: string, itemId: string, input: ItineraryInput) {
   const item: ItineraryItem = { id: itemId, ...input };
   patchTrip(tripId, (t) => ({
