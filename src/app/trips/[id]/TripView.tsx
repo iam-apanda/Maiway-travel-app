@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ExpensesTab } from "@/components/ExpensesTab";
-import { ChevronLeft, MapIcon } from "@/components/icons";
+import { ChevronLeft, MapIcon, PencilIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
 import { MembersCard } from "@/components/MembersCard";
 import { TransportForm } from "@/components/TransportForm";
+import { TripEditForm } from "@/components/TripEditForm";
 import { Check, Field, Progress, circleButtonClass, inputClass } from "@/components/ui";
 import { formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { isOngoing, tripDays } from "@/lib/itinerary";
@@ -22,6 +23,7 @@ import {
   removeTransport,
   setPackingDone,
   setTaskDone,
+  updateTransport,
   useTrip,
 } from "@/lib/store";
 import {
@@ -29,6 +31,7 @@ import {
   CATEGORY_ORDER,
   MODE_LABEL,
   TAG_LABEL,
+  TRAVEL_TYPE_LABEL,
 } from "@/lib/templates";
 import type { PackingCategory, PackingItem, Task, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
@@ -58,8 +61,11 @@ export default function TripView() {
   const { id } = useParams<{ id: string }>();
   const trip = useTrip(id);
   const now = useNow();
-  const asked = useSearchParams().get("tab");
+  const params = useSearchParams();
+  const asked = params.get("tab");
   const [picked, setTab] = useState<Tab | null>(null);
+  // ?edit=1 (from the desktop overview) opens the trip editor straight away.
+  const [editing, setEditing] = useState(params.get("edit") === "1");
   const [headerBack, setHeaderBack] = useState<HTMLAnchorElement | null>(null);
   const backInBar = useScrolledAway(headerBack);
   // ?tab=… from the home screen shortcuts; otherwise the day plan while travelling.
@@ -90,14 +96,27 @@ export default function TripView() {
           <Link ref={setHeaderBack} href="/" aria-label="Về danh sách chuyến đi" className={circleButtonClass}>
             <ChevronLeft />
           </Link>
-          <div className="min-w-0 flex-1 text-center">
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            title="Sửa chuyến đi"
+            className="min-w-0 flex-1 rounded-xl text-left"
+          >
             <h1 className="truncate text-lg font-bold">{trip.name}</h1>
             <p className="truncate text-[13px] text-muted">
               {trip.destination && `${trip.destination} · `}
               {formatShortRange(trip.startDate, trip.endDate)} · {days.length} ngày
               {trip.members.length > 1 && ` · ${trip.members.length} người`}
             </p>
-          </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label="Sửa chuyến đi"
+            className={`${circleButtonClass} text-accent`}
+          >
+            <PencilIcon />
+          </button>
           {trip.destination ? (
             <a
               href={placeUrl(trip.destination)}
@@ -124,6 +143,12 @@ export default function TripView() {
           </div>
         )}
       </header>
+
+      {editing && (
+        <div className="mb-4">
+          <TripEditForm trip={trip} onDone={() => setEditing(false)} />
+        </div>
+      )}
 
       <nav className="sticky top-0 z-10 -mx-4 mb-4 px-4 py-2">
         {/* Tabs size to their labels; on very narrow phones the bar scrolls sideways. */}
@@ -168,7 +193,7 @@ export default function TripView() {
       {tab === "plan" && <ItineraryTab trip={trip} />}
       {tab === "money" && <ExpensesTab trip={trip} />}
       {tab === "packing" && <PackingTab trip={trip} />}
-      {tab === "info" && <InfoTab trip={trip} />}
+      {tab === "info" && <InfoTab trip={trip} onEdit={() => setEditing(true)} />}
     </main>
   );
 }
@@ -347,34 +372,92 @@ function PackingTab({ trip }: { trip: Trip }) {
 
 /* ---------- Trip info ---------- */
 
-function InfoTab({ trip }: { trip: Trip }) {
+function InfoTab({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
+  const [editingLeg, setEditingLeg] = useState<string | null>(null);
   const legs = [...trip.transports].sort((a, b) => a.departAt.localeCompare(b.departAt));
+  const days = tripDays(trip.startDate, trip.endDate).length;
 
   return (
     <div className="space-y-6">
+      <section className="card flex flex-col gap-3 rounded-[20px] p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold">{trip.name}</h2>
+            <p className="text-sm text-muted">
+              {trip.destination && `${trip.destination} · `}
+              {formatShortRange(trip.startDate, trip.endDate)} · {days} ngày
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onEdit();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] bg-brand/15 px-3.5 text-sm font-semibold text-accent"
+          >
+            <PencilIcon size={16} />
+            Sửa
+          </button>
+        </div>
+        <p className="text-sm">
+          <span className="text-muted">Đi cùng: </span>
+          {TRAVEL_TYPE_LABEL[trip.travelType]}
+          {trip.tags.length > 0 && (
+            <>
+              <span className="text-muted"> · Kiểu chuyến: </span>
+              {trip.tags.map((t) => TAG_LABEL[t]).join(", ")}
+            </>
+          )}
+        </p>
+      </section>
+
       <section>
         <h2 className="mb-2 text-sm font-semibold text-muted">Di chuyển</h2>
         {legs.length === 0 && <p className="mb-3 text-sm text-muted">Chưa có chặng nào.</p>}
         <ul className="mb-3 space-y-2">
-          {legs.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-2 rounded-[20px] card px-3.5 py-3">
-              <span>
-                <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
-                <span className="block text-sm text-muted">{formatDateTime(t.departAt)}</span>
-              </span>
-              <button
-                type="button"
-                className="min-h-11 shrink-0 px-3 text-sm text-danger"
-                onClick={() => {
-                  if (confirm("Xoá chặng này và các nhắc việc đi kèm?")) removeTransport(trip.id, t.id);
-                }}
-              >
-                Xoá
-              </button>
-            </li>
-          ))}
+          {legs.map((t) =>
+            editingLeg === t.id ? (
+              <li key={t.id}>
+                <TransportForm
+                  defaultDate={trip.startDate}
+                  initial={t}
+                  onAdd={(input) => {
+                    updateTransport(trip.id, t.id, input);
+                    setEditingLeg(null);
+                  }}
+                  onCancel={() => setEditingLeg(null)}
+                />
+              </li>
+            ) : (
+              <li key={t.id} className="flex items-center justify-between gap-2 rounded-[20px] card py-3 pl-3.5">
+                <span className="min-w-0">
+                  <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
+                  <span className="block text-sm text-muted">{formatDateTime(t.departAt)}</span>
+                </span>
+                <span className="flex shrink-0">
+                  <button
+                    type="button"
+                    className="min-h-11 px-3 text-sm font-semibold text-accent"
+                    onClick={() => setEditingLeg(t.id)}
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-11 px-3 text-sm text-danger"
+                    onClick={() => {
+                      if (confirm("Xoá chặng này và các nhắc việc đi kèm?")) removeTransport(trip.id, t.id);
+                    }}
+                  >
+                    Xoá
+                  </button>
+                </span>
+              </li>
+            ),
+          )}
         </ul>
         {adding ? (
           <TransportForm
@@ -397,13 +480,6 @@ function InfoTab({ trip }: { trip: Trip }) {
       </section>
 
       <MembersCard trip={trip} />
-
-      {trip.tags.length > 0 && (
-        <section className="rounded-[20px] card p-4 text-sm">
-          <span className="text-muted">Kiểu chuyến: </span>
-          {trip.tags.map((t) => TAG_LABEL[t]).join(", ")}
-        </section>
-      )}
 
       <button
         type="button"

@@ -233,7 +233,7 @@ function EntryCard({
             )}
             {entry.item && (
               <>
-                <button type="button" onClick={() => onEdit(entry.item!)} className="inline-flex min-h-11 items-center font-medium text-muted">
+                <button type="button" onClick={() => onEdit(entry.item!)} className="inline-flex min-h-11 items-center font-semibold text-accent">
                   Sửa
                 </button>
                 <button

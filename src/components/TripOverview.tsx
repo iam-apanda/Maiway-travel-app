@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SettleCard } from "@/components/ExpensesTab";
-import { PinIcon, PlaneIcon } from "@/components/icons";
+import { ChevronRight, PencilIcon, PinIcon, PlaneIcon } from "@/components/icons";
 import { AppIcon, Wordmark } from "@/components/Logo";
 import { IconBadge, Tag } from "@/components/ui";
 import { formatLongDate, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
@@ -112,7 +112,14 @@ export function TripOverview({
           <section className="bg-ocean-gradient flex min-h-[250px] flex-[2_1_420px] flex-col justify-between gap-6 rounded-3xl p-3.5 shadow-[0_8px_32px_rgba(22,90,100,0.12)]">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1.5 pt-1 text-white">
               <span className="glass-2 rounded-lg px-2.5 py-1 text-xs font-semibold">{status}</span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={`/trips/${trip.id}?tab=info&edit=1`}
+                  className="glass-2 flex h-11 items-center gap-1.5 rounded-[14px] px-3.5 text-sm font-semibold"
+                >
+                  <PencilIcon size={16} />
+                  Sửa chuyến đi
+                </Link>
                 <Link
                   href={`/trips/${trip.id}?tab=money`}
                   className="glass-2 flex h-11 items-center rounded-[14px] px-3.5 text-sm font-semibold"
@@ -127,10 +134,20 @@ export function TripOverview({
                 </Link>
               </div>
             </div>
-            <div className="glass-1 flex flex-col gap-2 rounded-[18px] px-[18px] py-3.5 text-fg">
-              <h1 className="text-[28px] leading-tight font-extrabold">
-                {trip.destination || trip.name} · {formatShortRange(trip.startDate, trip.endDate)}
-              </h1>
+            {/* The whole panel opens the itinerary, where every activity can be edited. */}
+            <Link
+              href={`/trips/${trip.id}?tab=plan`}
+              className="glass-1 flex flex-col gap-2 rounded-[18px] px-[18px] py-3.5 text-fg transition hover:bg-white/95 focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h1 className="text-[28px] leading-tight font-extrabold">
+                  {trip.destination || trip.name} · {formatShortRange(trip.startDate, trip.endDate)}
+                </h1>
+                <span className="mt-1.5 flex shrink-0 items-center gap-1 rounded-lg bg-brand/15 px-2.5 py-1 text-[13px] font-semibold text-accent">
+                  Xem &amp; sửa lịch trình
+                  <ChevronRight size={14} />
+                </span>
+              </div>
               {budget ? (
                 <div className="flex items-center gap-3">
                   <div className="h-2 flex-1 rounded-full bg-line" aria-hidden>
@@ -146,7 +163,7 @@ export function TripOverview({
               ) : (
                 <span className="text-sm font-semibold">Đã chi {formatVndShort(spent)} · chưa đặt ngân sách</span>
               )}
-            </div>
+            </Link>
           </section>
 
           <div className="grid flex-[1_1_260px] grid-cols-2 gap-3">

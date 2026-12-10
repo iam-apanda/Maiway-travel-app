@@ -386,6 +386,64 @@ export function addTransport(tripId: string, input: Omit<Transport, "id">) {
   });
 }
 
+
+export interface TripDetailsInput {
+  name: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  travelType: TravelType;
+  tags: TripTag[];
+}
+
+/** Edits the trip's name, destination, dates, who it is with and its kind. */
+export function updateTrip(tripId: string, input: TripDetailsInput) {
+  patchTrip(tripId, (t) => ({ ...t, ...input }));
+  void persist(async () => [
+    await supabase
+      .from("trips")
+      .update({
+        name: input.name,
+        destination: input.destination,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        travel_type: input.travelType,
+        tags: input.tags,
+      })
+      .eq("id", tripId),
+  ]);
+}
+
+/**
+ * Edits a leg and rebuilds its reminders for the new time and route,
+ * keeping the ones already ticked off as done.
+ */
+export function updateTransport(tripId: string, transportId: string, input: Omit<Transport, "id">) {
+  const trip = cache?.find((t) => t.id === tripId);
+  if (!trip) return;
+  const transport: Transport = { ...input, id: transportId };
+  const old = trip.tasks.filter((x) => x.transportId === transportId);
+  const tasks = buildTransportTasks(transport, trip.tags.includes("abroad")).map((t, i) => ({
+    ...t,
+    done: old[i]?.done ?? false,
+  }));
+  patchTrip(tripId, (t) => ({
+    ...t,
+    transports: t.transports.map((x) => (x.id === transportId ? transport : x)),
+    tasks: [...t.tasks.filter((x) => x.transportId !== transportId), ...tasks],
+  }));
+  void persist(async () => {
+    const leg = await supabase
+      .from("transports")
+      .update({ mode: input.mode, from_place: input.from, to_place: input.to, depart_at: input.departAt, note: input.note ?? null })
+      .eq("id", transportId);
+    if (leg.error) return [leg];
+    const cleared = await supabase.from("tasks").delete().eq("transport_id", transportId);
+    if (cleared.error) return [cleared];
+    return [await supabase.from("tasks").insert(tasks.map((t) => taskRow(tripId, t)))];
+  });
+}
+
 /** Removes the leg and the reminders generated for it (cascade in the database). */
 export function removeTransport(tripId: string, transportId: string) {
   patchTrip(tripId, (t) => ({
