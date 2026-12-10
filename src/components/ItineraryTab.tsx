@@ -183,7 +183,7 @@ function EntryCard({
           href={directionsUrl(entry.place, previousPlace)}
           target="_blank"
           rel="noreferrer"
-          className="mb-2 ml-14 inline-block pl-1 text-xs font-medium text-accent"
+          className="mb-1 ml-14 inline-flex min-h-9 items-center pl-1 text-xs font-medium text-accent"
         >
           ↓ Đường đi từ điểm trước
         </a>
@@ -203,8 +203,8 @@ function EntryCard({
           <div className="flex items-start gap-2">
             <p className="min-w-0 flex-1 font-semibold">{entry.title}</p>
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                entry.isFixed ? "bg-brand/50 text-on-brand dark:text-fg" : "bg-line text-muted"
+              className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold ${
+                entry.isFixed ? "bg-brand/15 text-accent" : "bg-line text-muted"
               }`}
             >
               {entry.isFixed ? "Cố định" : "Linh hoạt"}
@@ -225,15 +225,15 @@ function EntryCard({
             </a>
           )}
           {entry.item?.note && <p className="mt-1 text-sm text-muted">{entry.item.note}</p>}
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <div className="mt-1 -mb-2 flex flex-wrap gap-x-5 text-sm">
             {entry.place && (
-              <a href={directionsUrl(entry.place)} target="_blank" rel="noreferrer" className="font-medium text-accent">
+              <a href={directionsUrl(entry.place)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent">
                 Chỉ đường
               </a>
             )}
             {entry.item && (
               <>
-                <button type="button" onClick={() => onEdit(entry.item!)} className="font-medium text-muted">
+                <button type="button" onClick={() => onEdit(entry.item!)} className="inline-flex min-h-11 items-center font-medium text-muted">
                   Sửa
                 </button>
                 <button
@@ -241,14 +241,14 @@ function EntryCard({
                   onClick={() => {
                     if (confirm(`Xoá "${entry.title}"?`)) removeItineraryItem(trip.id, entry.item!.id);
                   }}
-                  className="font-medium text-danger"
+                  className="inline-flex min-h-11 items-center font-medium text-danger"
                 >
                   Xoá
                 </button>
               </>
             )}
             {entry.source === "transport" && (
-              <span className="text-xs text-muted">Sửa ở tab Chuyến đi</span>
+              <span className="inline-flex min-h-11 items-center text-xs text-muted">Sửa ở tab Chuyến đi</span>
             )}
           </div>
           </div>
@@ -332,7 +332,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
             >
               <span className="block text-xs opacity-80">Ngày {i + 1}</span>
               <span className="block text-[15px] font-bold">{formatDate(d)}</span>
-              <span className="block text-[11px] opacity-80">{busy ? `${busy} mục` : "trống"}</span>
+              <span className="block text-xs opacity-80">{busy ? `${busy} mục` : "trống"}</span>
             </button>
           );
         })}

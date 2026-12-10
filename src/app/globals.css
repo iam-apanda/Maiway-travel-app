@@ -1,73 +1,55 @@
 @import "tailwindcss";
 
+/* The app is always light, on phones and desktop alike, whatever the device's dark mode.
+   dark: utilities only apply under an explicit .dark class, which the app never sets. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
- * Palette from the "Travel App – UI Mockup" design: a cool near-white ground,
- * warm frosted-glass cards and a soft aqua brand colour (#85CED1).
- * `accent` is the deep teal used for text and links (it passes 4.5:1 on the
- * ground); `brand` is the light aqua used for fills, with dark text on it.
+ * Maiway Design System v1.0 · "Ocean Nomad": aqua for the freedom of the sea,
+ * sand, clay and sunshine for the nomadic soul. Text colours are the darker
+ * "text" variants from the guideline so they pass 4.5:1 on Sea Mist and white.
+ *   brand  Ocean Aqua: fills, primary buttons, selected; always with Deep Ink text
+ *   ocean  Deep Ocean: active states, strong buttons with white text
+ *   accent #0F6B7D: Deep Ocean for small text and links
  */
 :root {
-  --bg: #f9fafa;
-  --card: #f4f3ef;
-  --fg: #102a2a;
-  --muted: #4a6362;
-  --line: #dde4e3;
-  --accent: #24696c;
+  color-scheme: light; /* native date pickers, selects and scrollbars stay light too */
+  --bg: #f4faf9; /* Sea Mist */
+  --card: #ffffff; /* Cloud White */
+  --fg: #193d45; /* Deep Ink */
+  --muted: #5e6f74; /* Muted Slate, as text */
+  --line: #e4f1ef; /* Soft Mint */
+  --accent: #0f6b7d;
   --accent-fg: #ffffff;
-  --accent-soft: #d6eff0;
-  --brand: #85ced1;
-  --brand-light: #a9dee0;
-  --brand-strong: #6cc0c3;
-  --brand-deep: #5fb4b7;
-  --on-brand: #0e2b2b;
-  --danger: #b42318;
-  --danger-soft: #fdecea;
-  --warn: #8f5206;
-  --warn-soft: #fdf3e1;
+  --accent-soft: #e4f1ef;
+  --brand: #35c6c8; /* Ocean Aqua */
+  --brand-light: #91d5f0; /* Open Sky */
+  --brand-strong: #167d91; /* Deep Ocean */
+  --on-brand: #193d45;
+  --sand: #e5d2b4; /* Warm Sand */
+  --clay: #c58b62; /* Desert Clay */
+  --sun: #ffb84d; /* Sunshine */
+  --sun-soft: #fff0d6;
+  --coral: #f47f5d;
+  --success: #1e7560;
+  --success-soft: #e3f3ee;
+  --danger: #b23c3c;
+  --danger-soft: #f8e3e3;
+  --warn: #93600f;
+  --warn-soft: #fff0d6;
 
-  /* Clear glass: a white-to-cloud sheen over a strong blur. */
-  --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, 0.55), rgba(240, 238, 233, 0.28));
-  --glass-solid-bg: rgba(240, 238, 233, 0.55);
-  --glass-border: rgba(255, 255, 255, 0.85);
-  /* Hero: aqua light pooling in the top-left corner of a glass card. */
-  --hero-bg:
-    radial-gradient(120% 100% at 0% 0%, rgba(133, 206, 209, 0.85) 0%, rgba(133, 206, 209, 0.5) 38%, rgba(240, 238, 233, 0) 75%),
-    linear-gradient(150deg, rgba(133, 206, 209, 0.35) 0%, rgba(240, 238, 233, 0.55) 60%, rgba(255, 255, 255, 0.6) 100%);
-  --hero-fg: #0e2b2b;
-  --hero-chip: rgba(255, 255, 255, 0.5);
-  --hero-track: rgba(16, 42, 42, 0.08);
-  --glass-shadow: 0 10px 28px rgba(40, 110, 112, 0.1);
-  --glow-opacity: 0.22;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1717;
-    --card: #182222;
-    --fg: #e8efee;
-    --muted: #9db3b1;
-    --line: #283535;
-    --accent: #85ced1;
-    --accent-fg: #0e2b2b;
-    --accent-soft: #173233;
-    --on-brand: #0e2b2b;
-    --danger: #f97066;
-    --danger-soft: #3a1d1a;
-    --warn: #f5a524;
-    --warn-soft: #3a2a10;
-
-    --glass-bg: linear-gradient(140deg, rgba(44, 62, 62, 0.6), rgba(24, 36, 36, 0.4));
-    --glass-solid-bg: rgba(28, 40, 40, 0.75);
-    --hero-bg:
-      radial-gradient(120% 100% at 0% 0%, rgba(133, 206, 209, 0.45) 0%, rgba(133, 206, 209, 0.2) 40%, rgba(24, 36, 36, 0) 75%),
-      linear-gradient(150deg, rgba(40, 64, 64, 0.7), rgba(24, 36, 36, 0.6));
-    --hero-fg: #e8efee;
-    --hero-chip: rgba(255, 255, 255, 0.12);
-    --hero-track: rgba(255, 255, 255, 0.12);
-    --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    --glow-opacity: 0.12;
-  }
+  /* Glass level 1 (~88% white): nav, tab bars and panels over the plain ground. */
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: #ffffff;
+  /* Functional cards are solid: lists, budgets and payments never blur. */
+  --glass-solid-bg: #ffffff;
+  --glass-shadow: 0 8px 32px rgba(22, 90, 100, 0.08);
+  /* Hero: the app-icon gradient, Aqua into Deep Ocean, with white text. */
+  --hero-bg: linear-gradient(150deg, #1fa3b0 0%, #167d91 55%, #0f6b7d 100%);
+  --hero-fg: #ffffff;
+  /* Glass level 2 (22% white), only on the gradient. */
+  --hero-chip: rgba(255, 255, 255, 0.22);
+  --hero-track: rgba(255, 255, 255, 0.25);
 }
 
 @theme inline {
@@ -82,62 +64,97 @@
   --color-brand: var(--brand);
   --color-brand-light: var(--brand-light);
   --color-brand-strong: var(--brand-strong);
+  --color-ocean: var(--brand-strong);
+  --color-sky: var(--brand-light);
   --color-on-brand: var(--on-brand);
+  --color-sand: var(--sand);
+  --color-clay: var(--clay);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-coral: var(--coral);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
-  --font-sans: var(--font-vn);
-  --font-display: var(--font-heading), var(--font-vn), sans-serif;
-  --font-script: var(--font-hand), cursive;
+  /* Smallest text size is 13px (Tailwind's default text-xs is 12px), for easier reading on phones. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  /* One font that works (Plus Jakarta Sans: headings, body, UI, numbers), one that tells
+     stories (Fraunces italic, emotional lines at 18px+), and Montserrat only in the logo. */
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-logo: var(--font-montserrat), var(--font-jakarta), sans-serif;
 }
 
-/* Headings use the display face (Playpen Sans), as in the design. */
+/* Headings: Plus Jakarta Sans, heavy and slightly tight, as in the type scale. */
 @layer base {
   h1,
   h2 {
     font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 }
 
-/* Frosted panel: stats tiles, tab bars, nav. */
+/* Emotional line in Fraunces italic, e.g. empty states. */
+@utility serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+}
+
+/* Glass level 1: stats tiles, tab bars, nav. */
 @utility glass {
   background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
-  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
 
-/* Denser card for list rows, so text stays easy to read over the glow. */
+/* Solid card for list rows: important data reads first. */
 @utility glass-card {
   background: var(--glass-solid-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
 
-/* The big "current trip" card: glass lit with aqua from the top-left. */
+/* The big "current trip" card: the ocean gradient with white text. */
 @utility hero-card {
   background: var(--hero-bg);
   color: var(--hero-fg);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
-  backdrop-filter: blur(28px) saturate(160%);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    0 14px 34px rgba(40, 110, 112, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  box-shadow: 0 8px 32px rgba(22, 90, 100, 0.16);
 }
 
-/* Fill of a progress bar. */
+/* Glass level 2 chip or button, on the hero gradient only. */
+@utility hero-glass {
+  background: var(--hero-chip);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* Fill of a progress bar: Aqua into Deep Ocean. */
 @utility bar-brand {
-  background: linear-gradient(90deg, var(--brand), var(--brand-deep));
+  background: linear-gradient(90deg, var(--brand), var(--brand-strong));
 }
 
-/* Primary buttons. */
+/* Primary button: Ocean Aqua with Deep Ink text (5.6:1; never white on aqua). */
 @utility btn-brand {
-  background: linear-gradient(135deg, var(--brand-light), var(--brand-strong));
+  background: var(--brand);
   color: var(--on-brand);
-  box-shadow: 0 8px 20px rgba(133, 206, 209, 0.55);
+  box-shadow: 0 6px 16px rgba(53, 198, 200, 0.35);
+  transition:
+    filter 0.15s,
+    transform 0.1s;
+  &:hover {
+    filter: brightness(1.05);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
 }
 
 body {
@@ -146,36 +163,10 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Two soft aqua glows behind everything, as in the design. */
-.app-glow {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.app-glow::before,
-.app-glow::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  background: var(--brand);
-  opacity: var(--glow-opacity);
-}
-.app-glow::before {
-  top: -110px;
-  right: -90px;
-  width: 340px;
-  height: 340px;
-  filter: blur(80px);
-}
-.app-glow::after {
-  top: 420px;
-  left: -140px;
-  width: 320px;
-  height: 320px;
-  filter: blur(90px);
-  opacity: calc(var(--glow-opacity) * 0.7);
+/* Clear focus ring for keyboard users; taps and clicks don't show it. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 input,

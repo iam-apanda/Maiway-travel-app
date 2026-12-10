@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SettleCard } from "@/components/ExpensesTab";
 import { PinIcon, PlaneIcon } from "@/components/icons";
-import { LogoMark, Wordmark } from "@/components/Logo";
+import { AppIcon, Wordmark } from "@/components/Logo";
 import { IconBadge, Pill } from "@/components/ui";
 import { formatLongDate, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
@@ -24,7 +24,7 @@ function SideLink({ href, active, children }: { href: string; active?: boolean; 
       href={href}
       aria-current={active ? "page" : undefined}
       className={`rounded-[14px] px-3 py-2.5 text-sm transition-colors ${
-        active ? "bg-brand/50 font-semibold text-on-brand dark:bg-brand/25 dark:text-fg" : "text-muted hover:text-accent"
+        active ? "bg-brand/20 font-bold text-ocean" : "font-medium text-muted hover:text-accent"
       }`}
     >
       {children}
@@ -37,14 +37,8 @@ function Sidebar({ trip, footer }: { trip: Trip; footer?: ReactNode }) {
   return (
     <nav className="glass sticky top-6 flex w-[240px] shrink-0 flex-col gap-1.5 self-start rounded-3xl px-3.5 py-6">
       <span className="flex items-center gap-2.5 px-2.5 pb-[18px]">
-        <span
-          aria-hidden
-          className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-white/85 text-fg shadow-[0_4px_12px_rgba(40,110,112,0.16)]"
-          style={{ background: "radial-gradient(120% 100% at 0% 0%, #85CED1 0%, #A9DCDD 40%, #F0EEE9 85%)" }}
-        >
-          <LogoMark size={26} className="text-[#102a2a]" />
-        </span>
-        <Wordmark size={26} />
+        <AppIcon size={36} />
+        <Wordmark size={24} />
         <span className="sr-only">Maiway</span>
       </span>
       <SideLink href="/" active>
@@ -115,30 +109,30 @@ export function TripOverview({
         <div className="flex flex-wrap items-stretch gap-5">
           <section className="hero-card flex flex-[2_1_420px] flex-col gap-3.5 rounded-3xl px-[26px] py-[22px]">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-full bg-[var(--hero-chip)] px-2.5 py-1 text-xs font-semibold">{status}</span>
+              <span className="hero-glass rounded-lg px-2.5 py-1 text-xs font-semibold">{status}</span>
               <div className="flex gap-2">
                 <Link
                   href={`/trips/${trip.id}?tab=money`}
-                  className="flex h-11 items-center rounded-[14px] bg-white/60 px-3.5 text-sm font-semibold text-on-brand"
+                  className="hero-glass flex h-11 items-center rounded-[14px] px-3.5 text-sm font-semibold"
                 >
                   Thêm khoản chi
                 </Link>
                 <Link
                   href={`/trips/${trip.id}?tab=plan`}
-                  className="flex h-11 items-center rounded-[14px] bg-white px-3.5 text-sm font-bold text-on-brand"
+                  className="flex h-11 items-center rounded-[14px] bg-white px-3.5 text-sm font-bold text-fg"
                 >
                   + Thêm hoạt động
                 </Link>
               </div>
             </div>
-            <h1 className="text-[34px] leading-tight font-bold tracking-tight">
+            <h1 className="text-[34px] leading-tight font-extrabold">
               {trip.destination || trip.name} · {formatShortRange(trip.startDate, trip.endDate)}
             </h1>
             {budget ? (
               <div className="flex items-center gap-3">
                 <div className="h-2 flex-1 rounded-full bg-[var(--hero-track)]" aria-hidden>
                   <div
-                    className={`h-2 rounded-full ${pct > 100 ? "bg-danger" : "bar-brand"}`}
+                    className={`h-2 rounded-full ${pct > 100 ? "bg-coral" : "bg-sun"}`}
                     style={{ width: `${Math.min(pct, 100)}%` }}
                   />
                 </div>
@@ -215,9 +209,9 @@ export function TripOverview({
                       <span>{EXPENSE_CATEGORY_LABEL[c]}</span>
                       <span className="font-semibold tabular-nums">{formatVndShort(amount)}</span>
                     </div>
-                    <div className="h-2 rounded-full bg-brand/20" aria-hidden>
+                    <div className="h-2 rounded-full bg-line" aria-hidden>
                       <div
-                        className="h-2 rounded-full bg-brand"
+                        className="h-2 rounded-full bar-brand"
                         style={{ width: `${spent ? Math.round((amount / spent) * 100) : 0}%` }}
                       />
                     </div>

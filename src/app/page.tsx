@@ -77,17 +77,17 @@ function HeroCard({ trip, now }: { trip: Trip; now: number }) {
       className="hero-card flex flex-col gap-3 rounded-3xl px-5 py-[18px] active:scale-[0.99]"
     >
       <div className="flex items-center justify-between">
-        <span className="rounded-full bg-[var(--hero-chip)] px-2.5 py-1 text-xs font-semibold">
+        <span className="hero-glass rounded-lg px-2.5 py-1 text-xs font-semibold">
           {status} · {shortRange(trip.startDate, trip.endDate)}
         </span>
-        <span className="flex size-9 items-center justify-center rounded-full bg-white/85 text-on-brand">
+        <span className="flex size-9 items-center justify-center rounded-full bg-white text-ocean">
           <ChevronRight />
         </span>
       </div>
       <div className="flex flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <DestinationIcon type={destinationType(trip)} size={36} />
-          <span className="font-display truncate text-[28px] leading-tight font-bold tracking-tight">
+          <span className="truncate text-[28px] leading-tight font-extrabold tracking-tight">
             {trip.destination || trip.name}
           </span>
         </div>
@@ -101,7 +101,7 @@ function HeroCard({ trip, now }: { trip: Trip; now: number }) {
       </div>
       <div className="flex items-center gap-2.5">
         <div className="h-2 flex-1 rounded-full bg-[var(--hero-track)]" aria-hidden>
-          <div className="bar-brand h-2 rounded-full" style={{ width: `${pct}%` }} />
+          <div className="h-2 rounded-full bg-sun" style={{ width: `${pct}%` }} />
         </div>
         <span className="text-[13px] font-semibold">
           Việc {tasksDone}/{trip.tasks.length}
@@ -126,7 +126,7 @@ function TripRow({ trip, now }: { trip: Trip; now: number }) {
     >
       <DestinationIcon type={type} />
       <div className="min-w-0 flex-1">
-        <p className="font-display truncate text-[17px] font-bold">{trip.destination || trip.name}</p>
+        <p className="truncate text-[17px] font-bold">{trip.destination || trip.name}</p>
         <p className="truncate text-[13px] text-muted">
           {DESTINATION_SHORT[type]} · {shortRange(trip.startDate, trip.endDate)} · {trip.members.length} người
         </p>
@@ -149,9 +149,9 @@ function NavItem({ href, icon, label, active }: { href: string; icon: ReactNode;
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex flex-col items-center gap-0.5 text-[11px] ${active ? "font-semibold text-accent" : "text-muted"}`}
+      className={`flex flex-col items-center gap-0.5 text-xs ${active ? "font-bold text-ocean" : "font-medium text-muted"}`}
     >
-      <span className={`flex h-[30px] w-10 items-center justify-center rounded-full ${active ? "bg-brand/45" : ""}`}>
+      <span className={`flex h-[30px] w-11 items-center justify-center rounded-full ${active ? "bg-brand/20" : ""}`}>
         {icon}
       </span>
       {label}
@@ -164,13 +164,13 @@ function BottomNav({ focus }: { focus?: Trip }) {
   const tripHref = (tab: string) => (focus ? `/trips/${focus.id}?tab=${tab}` : "/trips/new");
   return (
     <nav className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-md px-3.5">
-      <div className="glass grid h-[68px] grid-cols-5 items-center rounded-3xl">
+      <div className="glass grid h-[68px] grid-cols-5 items-center rounded-[22px]">
         <NavItem href="/" icon={<HomeIcon />} label="Chuyến đi" active />
         <NavItem href={tripHref("plan")} icon={<CalendarIcon />} label="Lịch trình" />
         <Link
           href="/trips/new"
           aria-label="Tạo chuyến đi mới"
-          className="btn-brand -mt-[26px] flex size-14 items-center justify-center justify-self-center rounded-full border-[3px] border-bg"
+          className="btn-brand -mt-[26px] flex size-14 items-center justify-center justify-self-center rounded-full border-[3px] border-card"
         >
           <PlusIcon />
         </Link>
@@ -278,7 +278,7 @@ export default function Home() {
       <div className={focus ? "lg:hidden" : undefined}>
         <header className="mb-[18px] flex flex-col gap-0.5 pt-3">
           <span className="text-sm text-muted">{now ? greeting(now) : "Xin chào"}</span>
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight">Chuyến đi của mình</h1>
+          <h1 className="text-[28px] leading-tight font-extrabold">Chuyến đi của mình</h1>
           <span className="text-sm text-muted">{subtitle}</span>
         </header>
 
@@ -287,12 +287,13 @@ export default function Home() {
         ) : trips.length === 0 ? (
           <div className="glass rounded-3xl p-8 text-center">
             <p className="font-semibold">Chưa có chuyến đi nào</p>
+            <p className="serif mt-1 text-lg text-accent">Thế giới đang chờ. Mình đi đâu nhỉ?</p>
             <p className="mt-1 text-sm text-muted">
               Tạo chuyến đầu tiên, app sẽ tự lập danh sách đồ cần mang và việc cần làm.
             </p>
             <Link
               href="/trips/new"
-              className="btn-brand mt-4 inline-block rounded-full px-5 py-2.5 text-sm font-semibold"
+              className="btn-brand mt-4 inline-flex h-12 items-center rounded-[14px] px-5 text-[15px] font-semibold"
             >
               Tạo chuyến đi
             </Link>

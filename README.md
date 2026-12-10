@@ -1,3 +1,12 @@
+<p align="center">
+  <img src="public/icon.svg" alt="Maiway" width="96" height="96">
+</p>
+
+<h1 align="center">maiway.</h1>
+<p align="center"><em>Your journey. Your way.</em><br>Lên kế hoạch, nhắc việc, chia chi phí và ghi lại chuyến đi.</p>
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

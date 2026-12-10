@@ -2,15 +2,16 @@ import type { CSSProperties, ReactNode } from "react";
 import { DESTINATION_LABEL, type DestinationType } from "@/lib/destination";
 
 /**
- * Coloured glass tile for a destination type. Colour is only ever used inside
- * this icon (the rest of the UI stays aqua); the type is also written out in
- * text next to it, so the colour never carries meaning alone.
+ * Coloured tile for a destination type, from the Design System v1.0 palette:
+ * sea = Aqua to Deep Ocean, mountain = Desert Clay, city = Deep Ink to Ocean,
+ * heritage = Sunshine to Coral. The type is also written out in text next to
+ * it, so the colour never carries meaning alone.
  */
-const STYLE: Record<DestinationType, { from: string; to: string; shadow: string }> = {
-  sea: { from: "83,191,203", to: "35,96,110", shadow: "rgba(30,78,91,0.18)" },
-  mountain: { from: "166,196,58", to: "107,143,14", shadow: "rgba(107,143,14,0.18)" },
-  city: { from: "138,124,242", to: "232,150,140", shadow: "rgba(170,120,200,0.2)" },
-  heritage: { from: "246,185,126", to: "230,138,128", shadow: "rgba(230,138,128,0.18)" },
+const STYLE: Record<DestinationType, { from: string; to: string }> = {
+  sea: { from: "#35C6C8", to: "#167D91" },
+  mountain: { from: "#C58B62", to: "#8E5A36" },
+  city: { from: "#193D45", to: "#167D91" },
+  heritage: { from: "#FFB84D", to: "#F47F5D" },
 };
 
 const GLYPH: Record<DestinationType, ReactNode> = {
@@ -48,10 +49,9 @@ export function DestinationIcon({ type, size = 52 }: { type: DestinationType; si
   const style: CSSProperties = {
     width: size,
     height: size,
-    borderRadius: Math.round(size * 0.22), // about 22% of the side, per the icon rules
-    background: `linear-gradient(150deg, rgba(${s.from},0.92), rgba(${s.to},0.92))`,
-    border: "1px solid rgba(255,255,255,0.55)",
-    boxShadow: `0 4px 12px ${s.shadow}, inset 0 1px 0 rgba(255,255,255,0.35)`,
+    borderRadius: Math.round(size * 0.27),
+    background: `linear-gradient(150deg, ${s.from}, ${s.to})`,
+    boxShadow: "0 4px 12px rgba(22,90,100,0.16)",
   };
   return (
     <span style={style} className="flex shrink-0 items-center justify-center">
@@ -63,7 +63,7 @@ export function DestinationIcon({ type, size = 52 }: { type: DestinationType; si
         viewBox="0 0 24 24"
         fill="none"
         stroke="#FFFFFF"
-        strokeWidth={2.2}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       >

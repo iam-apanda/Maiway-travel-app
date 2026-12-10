@@ -81,7 +81,7 @@ function BudgetCard({ trip }: { trip: Trip }) {
       </div>
 
       {editing ? (
-        <form onSubmit={save} className="flex flex-col gap-2">
+        <form onSubmit={save} className="flex flex-col gap-2 [&_label>span]:text-white">
           <Field label="Ngân sách cả chuyến (để trống để bỏ)">
             <input
               className={inputClass}
@@ -94,10 +94,10 @@ function BudgetCard({ trip }: { trip: Trip }) {
           </Field>
           {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
           <div className="flex gap-2">
-            <button type="submit" className="btn-brand flex-1 rounded-xl py-2.5 font-semibold">
+            <button type="submit" className="flex-1 rounded-[14px] bg-white py-2.5 font-semibold text-fg">
               Lưu
             </button>
-            <button type="button" onClick={() => setEditing(false)} className="rounded-xl bg-[var(--hero-chip)] px-4 py-2.5 font-medium">
+            <button type="button" onClick={() => setEditing(false)} className="hero-glass rounded-[14px] px-4 py-2.5 font-medium">
               Huỷ
             </button>
           </div>
@@ -107,13 +107,13 @@ function BudgetCard({ trip }: { trip: Trip }) {
           <div className="flex items-center gap-2.5">
             <div className="h-2 flex-1 rounded-full bg-[var(--hero-track)]" aria-hidden>
               <div
-                className={`h-2 rounded-full ${pct > 100 ? "bg-danger" : "bar-brand"}`}
+                className={`h-2 rounded-full ${pct > 100 ? "bg-coral" : "bg-sun"}`}
                 style={{ width: `${Math.min(pct, 100)}%` }}
               />
             </div>
             <span className="text-[13px] font-semibold">{pct}%</span>
           </div>
-          <span className={`text-[13px] font-semibold ${left < 0 ? "text-danger" : ""}`}>
+          <span className={`text-[13px] font-semibold ${left < 0 ? "text-[#ffcf80]" : ""}`}>
             {left >= 0
               ? `Còn lại ${formatVnd(left)}${days > 0 ? ` · khoảng ${formatVndShort(left / days)}/ngày` : ""}`
               : `Vượt ngân sách ${formatVnd(-left)}`}
@@ -324,7 +324,7 @@ export function SettleCard({
           <button
             type="button"
             onClick={settleAll}
-            className="min-h-11 rounded-full bg-brand/50 px-3 text-[13px] font-bold text-on-brand dark:bg-brand/25 dark:text-fg"
+            className="min-h-11 rounded-[14px] bg-brand/15 px-3 text-[13px] font-bold text-accent"
           >
             Tất toán hết
           </button>
@@ -344,7 +344,7 @@ export function SettleCard({
                 type="button"
                 onClick={() => record([t])}
                 aria-label={`${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
-                className="min-h-9 shrink-0 rounded-full border border-brand px-3 text-xs font-semibold text-accent"
+                className="min-h-11 shrink-0 rounded-full border border-brand px-3 text-xs font-semibold text-accent"
               >
                 Đã trả
               </button>

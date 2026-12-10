@@ -194,7 +194,7 @@ function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
             </p>
           )}
           {task.details && task.details.length > 0 && (
-            <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-xs font-medium text-accent">
+            <button type="button" onClick={() => setOpen(!open)} className="-mb-2 inline-flex min-h-9 items-center text-[13px] font-medium text-accent">
               {open ? "Ẩn lưu ý" : `Xem ${task.details.length} lưu ý`}
             </button>
           )}
@@ -207,7 +207,7 @@ function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
           )}
         </div>
         {!task.transportId && (
-          <button type="button" onClick={remove} aria-label="Xoá việc" className="self-start px-1 text-lg text-muted">
+          <button type="button" onClick={remove} aria-label="Xoá việc" className="-mt-2.5 -mr-2 flex size-11 shrink-0 items-center justify-center self-start text-xl text-muted">
             ×
           </button>
         )}
@@ -314,7 +314,7 @@ function PackingTab({ trip }: { trip: Trip }) {
                 <li key={item.id} className="flex items-start gap-3 px-3.5 py-3">
                   <Check checked={item.done} onChange={() => toggle(item)} label={item.text} />
                   <span className={`flex-1 ${item.done ? "text-muted line-through" : ""}`}>{item.text}</span>
-                  <button type="button" onClick={() => remove(item.id)} aria-label={`Xoá ${item.text}`} className="px-1 text-lg text-muted">
+                  <button type="button" onClick={() => remove(item.id)} aria-label={`Xoá ${item.text}`} className="-my-2.5 -mr-2 flex size-11 shrink-0 items-center justify-center text-xl text-muted">
                     ×
                   </button>
                 </li>
@@ -366,7 +366,7 @@ function InfoTab({ trip }: { trip: Trip }) {
               </span>
               <button
                 type="button"
-                className="px-2 text-sm text-danger"
+                className="min-h-11 shrink-0 px-3 text-sm text-danger"
                 onClick={() => {
                   if (confirm("Xoá chặng này và các nhắc việc đi kèm?")) removeTransport(trip.id, t.id);
                 }}
