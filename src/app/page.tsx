@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   CalendarIcon,
   ChecklistIcon,
@@ -13,6 +13,7 @@ import {
 import { DestinationIcon } from "@/components/DestinationIcon";
 import { PhoneLoginButton } from "@/components/PhoneLoginButton";
 import { TripOverview } from "@/components/TripOverview";
+import { NotificationsButton, SearchField, SearchResults } from "@/components/HomeHeaderTools";
 import { Logo } from "@/components/Logo";
 import { Tag } from "@/components/ui";
 import { formatVndShort, totalSpent } from "@/lib/money";
@@ -219,6 +220,8 @@ function SignOutButton({ className = "mt-10 w-full py-2" }: { className?: string
 export default function Home() {
   const trips = useTrips();
   const now = useNow();
+  const [query, setQuery] = useState("");
+  const searching = query.trim().length > 0;
 
   const endOf = (t: Trip) => parseLocal(t.endDate).getTime() + DAY;
   const upcoming = (trips ?? [])
@@ -290,19 +293,25 @@ export default function Home() {
       <div className={focus ? "lg:hidden" : undefined}>
         {/* Ocean gradient header (glass and white type only work over colour), bleeding to the screen edges. */}
         <header className="bg-ocean-gradient relative -mx-4 -mt-[max(1rem,env(safe-area-inset-top))] mb-[22px] flex flex-col gap-5 rounded-b-[32px] px-5 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] pb-7 text-white">
-          <span className="flex items-center">
-            <Logo size={22} onColor />
-            <span className="sr-only">Maiway</span>
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="flex items-center">
+              <Logo size={22} onColor />
+              <span className="sr-only">Maiway</span>
+            </span>
+            {trips && <NotificationsButton trips={trips} now={now} />}
+          </div>
           <div className="flex flex-col gap-1 [text-shadow:0_1px_8px_rgba(16,47,56,0.25)]">
             <span className="text-[15px] font-medium">{now ? greeting(now) : "Xin chào"},</span>
             <h1 className="text-[30px] leading-[1.15] font-extrabold tracking-[-0.025em]">Mình đi đâu tiếp nhỉ?</h1>
             <span className="text-sm font-medium">{subtitle}</span>
           </div>
+          {trips && trips.length > 0 && <SearchField value={query} onChange={setQuery} />}
         </header>
 
         {trips === null ? (
           <p className="text-muted">Đang tải…</p>
+        ) : searching ? (
+          <SearchResults trips={trips} query={query} />
         ) : trips.length === 0 ? (
           <div className="card rounded-3xl p-8 text-center">
             <p className="font-semibold">Chưa có chuyến đi nào</p>
