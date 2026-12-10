@@ -8,7 +8,7 @@ import { ChevronLeft } from "@/components/icons";
 import { Chip, Field, circleButtonClass, inputClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/datetime";
 import { createTrip } from "@/lib/store";
-import { MODE_LABEL, TAG_LABEL, TRAVEL_TYPE_LABEL } from "@/lib/templates";
+import { MODE_LABEL, TAG_LABEL, TRAVEL_TYPE_LABEL, toggleTripTag } from "@/lib/templates";
 import type { Transport, TravelType, TripTag } from "@/lib/types";
 
 const TYPES = Object.keys(TRAVEL_TYPE_LABEL) as TravelType[];
@@ -27,8 +27,7 @@ export default function NewTripPage() {
   const [transports, setTransports] = useState<Omit<Transport, "id">[]>([]);
   const [error, setError] = useState("");
 
-  const toggleTag = (tag: TripTag) =>
-    setTags((cur) => (cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]));
+  const toggleTag = (tag: TripTag) => setTags((cur) => toggleTripTag(cur, tag));
 
   const addMember = () => {
     const n = memberInput.trim();
@@ -133,7 +132,7 @@ export default function NewTripPage() {
 
         <section>
           <h2 className="mb-1 text-sm font-medium text-muted">Kiểu chuyến đi</h2>
-          <p className="mb-2 text-xs text-muted">App sẽ thêm đồ dùng đặc thù vào danh sách mang theo.</p>
+          <p className="mb-2 text-xs text-muted">Chọn bao nhiêu cũng được, ví dụ vừa Trong nước vừa Đi biển. App sẽ thêm đồ dùng đặc thù vào danh sách mang theo.</p>
           <div className="flex flex-wrap gap-2">
             {TAGS.map((t) => (
               <Chip key={t} selected={tags.includes(t)} onClick={() => toggleTag(t)}>

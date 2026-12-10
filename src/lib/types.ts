@@ -1,5 +1,16 @@
 export type TravelType = "solo" | "family" | "group";
-export type TripTag = "beach" | "cold" | "mountain" | "abroad" | "kids";
+export type TripTag =
+  | "beach"
+  | "island"
+  | "mountain"
+  | "city"
+  | "cold"
+  | "hot"
+  | "domestic"
+  | "abroad"
+  | "kids"
+  | "elderly"
+  | "disability";
 export type TransportMode = "flight" | "bus" | "car" | "train";
 export type PackingCategory =
   | "docs"

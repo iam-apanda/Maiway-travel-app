@@ -75,3 +75,19 @@ export function buildTransportTasks(transport: Transport, abroad: boolean): Task
 export function buildGeneralTasks(startDate: string): Task[] {
   return GENERAL_TASKS.map((t) => fromTemplate(t, `${startDate}T09:00`, false));
 }
+
+/** Packing items for kinds added to an existing trip, skipping anything already on the list. */
+export function buildTagPacking(tags: TripTag[], existing: PackingItem[]): PackingItem[] {
+  const seen = new Set(existing.map((p) => p.text));
+  const items: PackingItem[] = [];
+  for (const tag of tags) {
+    for (const [category, texts] of Object.entries(TAG_PACKING[tag])) {
+      for (const text of texts ?? []) {
+        if (seen.has(text)) continue;
+        seen.add(text);
+        items.push({ id: newId(), text, category: category as PackingCategory, done: false });
+      }
+    }
+  }
+  return items;
+}

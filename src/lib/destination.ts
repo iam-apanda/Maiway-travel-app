@@ -37,8 +37,9 @@ const fold = (s: string) =>
  * then from well-known place names; anything else counts as a city.
  */
 export function destinationType(trip: Pick<Trip, "destination" | "name" | "tags">): DestinationType {
-  if (trip.tags.includes("beach")) return "sea";
+  if (trip.tags.includes("beach") || trip.tags.includes("island")) return "sea";
   if (trip.tags.includes("mountain")) return "mountain";
+  if (trip.tags.includes("city")) return "city";
   const text = fold(`${trip.destination} ${trip.name}`);
   for (const [type, places] of KNOWN) {
     if (places.some((p) => new RegExp(`\\b${p}\\b`).test(text))) return type;

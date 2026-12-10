@@ -10,7 +10,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { buildGeneralTasks, buildPacking, buildTransportTasks, newId } from "./generate";
+import { buildGeneralTasks, buildPacking, buildTagPacking, buildTransportTasks, newId } from "./generate";
 import type {
   Expense,
   ExpenseCategory,
@@ -396,10 +396,20 @@ export interface TripDetailsInput {
   tags: TripTag[];
 }
 
-/** Edits the trip's name, destination, dates, who it is with and its kind. */
+/**
+ * Edits the trip's name, destination, dates, who it is with and its kinds.
+ * Kinds added here also add their packing items.
+ */
 export function updateTrip(tripId: string, input: TripDetailsInput) {
-  patchTrip(tripId, (t) => ({ ...t, ...input }));
+  const trip = cache?.find((t) => t.id === tripId);
+  if (!trip) return;
+  const added = input.tags.filter((t) => !trip.tags.includes(t));
+  const packing = buildTagPacking(added, trip.packing);
+  patchTrip(tripId, (t) => ({ ...t, ...input, packing: [...t.packing, ...packing] }));
   void persist(async () => [
+    ...(packing.length
+      ? [await supabase.from("packing_items").insert(packing.map((p) => packingRow(tripId, p)))]
+      : []),
     await supabase
       .from("trips")
       .update({

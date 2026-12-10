@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Chip, Field, inputClass, primaryButtonClass } from "@/components/ui";
 import { updateTrip } from "@/lib/store";
-import { TAG_LABEL, TRAVEL_TYPE_LABEL } from "@/lib/templates";
+import { TAG_LABEL, TRAVEL_TYPE_LABEL, toggleTripTag } from "@/lib/templates";
 import type { TravelType, Trip, TripTag } from "@/lib/types";
 
 const TYPES = Object.keys(TRAVEL_TYPE_LABEL) as TravelType[];
@@ -66,13 +66,13 @@ export function TripEditForm({ trip, onDone }: { trip: Trip; onDone: () => void 
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium text-muted">Kiểu chuyến đi</span>
+        <span className="text-sm font-medium text-muted">Kiểu chuyến đi (chọn nhiều được)</span>
         <div className="flex flex-wrap gap-2">
           {TAGS.map((t) => (
             <Chip
               key={t}
               selected={tags.includes(t)}
-              onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}
+              onClick={() => setTags(toggleTripTag(tags, t))}
             >
               {TAG_LABEL[t]}
             </Chip>
