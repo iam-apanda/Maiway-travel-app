@@ -5,18 +5,21 @@ import type { ReactNode } from "react";
 export function Chip({
   selected,
   onClick,
+  disabled,
   children,
 }: {
   selected: boolean;
   onClick: () => void;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={selected}
-      className={`rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${
+      className={`rounded-full border px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-40 ${
         selected
           ? "border-brand bg-brand/15 font-semibold text-accent"
           : "border-line bg-card text-muted"

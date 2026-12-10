@@ -314,6 +314,8 @@ export interface NewTripInput {
   tags: TripTag[];
   memberNames: string[];
   transports: Omit<Transport, "id">[];
+  /** Packing list to start with (from a saved personal list); built from the kinds when unset */
+  packing?: PackingItem[];
 }
 
 export function createTrip(input: NewTripInput): string {
@@ -329,7 +331,7 @@ export function createTrip(input: NewTripInput): string {
     tags: input.tags,
     members: input.memberNames.map((name) => ({ id: newId(), name })),
     transports,
-    packing: buildPacking(input.tags),
+    packing: input.packing ?? buildPacking(input.tags),
     tasks: [
       ...buildGeneralTasks(input.startDate),
       ...transports.flatMap((t) => buildTransportTasks(t, abroad)),

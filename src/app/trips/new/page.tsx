@@ -7,8 +7,10 @@ import { TransportForm } from "@/components/TransportForm";
 import { ChevronLeft } from "@/components/icons";
 import { Chip, Field, circleButtonClass, inputClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/datetime";
+import { buildPackingFrom } from "@/lib/generate";
+import { closestTemplate, usePackingTemplates } from "@/lib/packingTemplates";
 import { createTrip } from "@/lib/store";
-import { MODE_LABEL, TAG_LABEL, TRAVEL_TYPE_LABEL, toggleTripTag } from "@/lib/templates";
+import { MODE_LABEL, TAG_LABEL, MAX_TRIP_TAGS, TRAVEL_TYPE_LABEL, toggleTripTag, tripTagBlocked } from "@/lib/templates";
 import type { Transport, TravelType, TripTag } from "@/lib/types";
 
 const TYPES = Object.keys(TRAVEL_TYPE_LABEL) as TravelType[];
@@ -26,6 +28,11 @@ export default function NewTripPage() {
   const [memberInput, setMemberInput] = useState("");
   const [transports, setTransports] = useState<Omit<Transport, "id">[]>([]);
   const [error, setError] = useState("");
+  const templates = usePackingTemplates();
+  const saved = closestTemplate(templates, tags);
+  // Use the saved list unless the user opts out for this trip.
+  const [skipSaved, setSkipSaved] = useState(false);
+  const useSaved = !!saved && !skipSaved;
 
   const toggleTag = (tag: TripTag) => setTags((cur) => toggleTripTag(cur, tag));
 
@@ -49,6 +56,7 @@ export default function NewTripPage() {
       tags,
       memberNames: travelType === "solo" ? ["Mình"] : members,
       transports,
+      packing: useSaved && saved ? buildPackingFrom(saved, tags) : undefined,
     });
     router.push(`/trips/${id}`);
   };
@@ -131,16 +139,39 @@ export default function NewTripPage() {
         </section>
 
         <section>
-          <h2 className="mb-1 text-sm font-medium text-muted">Kiểu chuyến đi</h2>
-          <p className="mb-2 text-xs text-muted">Chọn bao nhiêu cũng được, ví dụ vừa Trong nước vừa Đi biển. App sẽ thêm đồ dùng đặc thù vào danh sách mang theo.</p>
+          <h2 className="mb-1 text-sm font-medium text-muted">
+            Kiểu chuyến đi · {tags.length}/{MAX_TRIP_TAGS}
+          </h2>
+          <p className="mb-2 text-xs text-muted">
+            Chọn tối đa {MAX_TRIP_TAGS}, ví dụ vừa Trong nước vừa Đi biển. App sẽ thêm đồ dùng đặc thù vào danh sách mang theo.
+          </p>
           <div className="flex flex-wrap gap-2">
             {TAGS.map((t) => (
-              <Chip key={t} selected={tags.includes(t)} onClick={() => toggleTag(t)}>
+              <Chip key={t} selected={tags.includes(t)} disabled={tripTagBlocked(tags, t)} onClick={() => toggleTag(t)}>
                 {TAG_LABEL[t]}
               </Chip>
             ))}
           </div>
         </section>
+
+        {saved && (
+          <label className="card flex cursor-pointer items-start gap-3 rounded-[20px] p-4">
+            <input
+              type="checkbox"
+              checked={useSaved}
+              onChange={(e) => setSkipSaved(!e.target.checked)}
+              className="mt-0.5 size-5 shrink-0 accent-[var(--brand-strong)]"
+            />
+            <span className="flex flex-col gap-0.5">
+              <span className="font-semibold">Dùng danh sách đồ bạn đã lưu</span>
+              <span className="text-sm text-muted">
+                {saved.items.length} món, lưu cho chuyến{" "}
+                {saved.tags.length ? saved.tags.map((t) => TAG_LABEL[t]).join(" · ") : "không chọn kiểu"}
+                {tags.some((t) => !saved.tags.includes(t)) && ", cộng thêm đồ cho kiểu mới chọn"}.
+              </span>
+            </span>
+          </label>
+        )}
 
         <section>
           <h2 className="mb-1 text-sm font-medium text-muted">Di chuyển</h2>

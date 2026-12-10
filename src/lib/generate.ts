@@ -91,3 +91,16 @@ export function buildTagPacking(tags: TripTag[], existing: PackingItem[]): Packi
   }
   return items;
 }
+
+/**
+ * Packing list from a saved personal list: its items, plus the built-in items
+ * for any kind the new trip has that the saved list was not made for.
+ */
+export function buildPackingFrom(
+  saved: { tags: TripTag[]; items: { text: string; category: PackingCategory }[] },
+  tags: TripTag[],
+): PackingItem[] {
+  const items = saved.items.map((i) => ({ id: newId(), text: i.text, category: i.category, done: false }));
+  const extra = tags.filter((t) => !saved.tags.includes(t));
+  return [...items, ...buildTagPacking(extra, items)];
+}

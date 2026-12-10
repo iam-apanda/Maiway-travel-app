@@ -9,9 +9,10 @@ import { ItineraryTab } from "@/components/ItineraryTab";
 import { MembersCard } from "@/components/MembersCard";
 import { TransportForm } from "@/components/TransportForm";
 import { TripEditForm } from "@/components/TripEditForm";
-import { Check, Field, Progress, circleButtonClass, inputClass } from "@/components/ui";
-import { formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
+import { Check, Field, Progress, circleButtonClass, inputClass, primaryButtonClass } from "@/components/ui";
+import { formatDate, formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { isOngoing, tripDays } from "@/lib/itinerary";
+import { exactTemplate, removePackingTemplate, savePackingTemplate, usePackingTemplates } from "@/lib/packingTemplates";
 import { placeUrl } from "@/lib/maps";
 import {
   addPackingItem,
@@ -366,7 +367,68 @@ function PackingTab({ trip }: { trip: Trip }) {
           Thêm
         </button>
       </form>
+
+      <SavePackingCard trip={trip} />
     </div>
+  );
+}
+
+
+/** Saves this trip's packing list as the user's own list for trips of the same kinds. */
+function SavePackingCard({ trip }: { trip: Trip }) {
+  const templates = usePackingTemplates();
+  const saved = exactTemplate(templates, trip.tags);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const kinds = trip.tags.length ? trip.tags.map((t) => TAG_LABEL[t]).join(" · ") : "không chọn kiểu";
+
+  const run = async (action: () => Promise<string | null>, done: string) => {
+    setBusy(true);
+    setMessage("");
+    const error = await action();
+    setBusy(false);
+    setMessage(error ?? done);
+  };
+
+  return (
+    <section className="card flex flex-col gap-3 rounded-[20px] p-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">Danh sách đồ của riêng bạn</h2>
+        <p className="text-sm text-muted">
+          {saved
+            ? `Đã lưu ${saved.items.length} món cho chuyến ${kinds} (${formatDate(saved.savedAt.slice(0, 10))}). Chuyến mới cùng kiểu sẽ dùng danh sách này.`
+            : `Lưu danh sách này để lần sau tạo chuyến ${kinds} (hoặc gần giống), app dùng luôn danh sách của bạn thay cho danh sách gợi ý.`}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || templates === null || trip.packing.length === 0}
+          onClick={() => run(() => savePackingTemplate(trip.tags, trip.packing), "Đã lưu danh sách đồ.")}
+          className={`${primaryButtonClass} flex-1`}
+        >
+          {saved ? "Cập nhật danh sách đã lưu" : "Lưu làm danh sách của tôi"}
+        </button>
+        {saved && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("Xoá danh sách đồ đã lưu cho kiểu chuyến này?"))
+                void run(() => removePackingTemplate(trip.tags), "Đã xoá danh sách đã lưu.");
+            }}
+            className="h-12 rounded-[14px] px-4 text-[15px] font-semibold text-danger"
+          >
+            Xoá
+          </button>
+        )}
+      </div>
+      {message && (
+        <p role="status" className="text-sm text-accent">
+          {message}
+        </p>
+      )}
+    </section>
   );
 }
 

@@ -33,11 +33,25 @@ const EXCLUSIVE_TAGS: Partial<Record<TripTag, TripTag>> = {
   hot: "cold",
 };
 
-/** Adds or removes a kind; any number can be picked, except opposites. */
+/** A trip has at most this many kinds, so the packing list stays focused. */
+export const MAX_TRIP_TAGS = 3;
+
+/**
+ * Adds or removes a kind. Up to MAX_TRIP_TAGS can be picked together; picking
+ * the opposite of a chosen kind replaces it. Returns the list unchanged when full.
+ */
 export function toggleTripTag(tags: TripTag[], tag: TripTag): TripTag[] {
   if (tags.includes(tag)) return tags.filter((t) => t !== tag);
   const opposite = EXCLUSIVE_TAGS[tag];
-  return [...tags.filter((t) => t !== opposite), tag];
+  const rest = tags.filter((t) => t !== opposite);
+  return rest.length >= MAX_TRIP_TAGS ? tags : [...rest, tag];
+}
+
+/** True when the kind cannot be added because the trip already has the maximum. */
+export function tripTagBlocked(tags: TripTag[], tag: TripTag): boolean {
+  if (tags.includes(tag)) return false;
+  const opposite = EXCLUSIVE_TAGS[tag];
+  return tags.filter((t) => t !== opposite).length >= MAX_TRIP_TAGS;
 }
 
 export const MODE_LABEL: Record<TransportMode, string> = {
