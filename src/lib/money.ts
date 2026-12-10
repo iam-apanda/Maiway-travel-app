@@ -11,6 +11,15 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   settle: "Tất toán",
 };
 
+/** Chart colour per spending category, from the brief's budget chart (Ocean, Aqua, Sky, Sunshine). */
+export const EXPENSE_CATEGORY_COLOR: Record<ExpenseCategory, string> = {
+  stay: "#167D91",
+  food: "#35C6C8",
+  transport: "#91D5F0",
+  other: "#FFB84D",
+  settle: "#E5D2B4",
+};
+
 /** "3.200.000đ" */
 export function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString("vi-VN")}đ`;

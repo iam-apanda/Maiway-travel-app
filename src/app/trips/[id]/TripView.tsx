@@ -127,7 +127,7 @@ export default function TripView() {
 
       <nav className="sticky top-0 z-10 -mx-4 mb-4 px-4 py-2">
         {/* Tabs size to their labels; on very narrow phones the bar scrolls sideways. */}
-        <div className="glass flex items-center gap-0.5 overflow-x-auto rounded-[20px] p-1.5 text-xs font-medium">
+        <div className="glass-nav flex items-center gap-0.5 overflow-x-auto rounded-[20px] p-1.5 text-xs font-medium">
           {/* Slides in once the header's back button has scrolled under this bar. */}
           <Link
             href="/"
@@ -155,7 +155,7 @@ export default function TripView() {
               onClick={() => setTab(key)}
               aria-pressed={tab === key}
               className={`flex-auto shrink-0 rounded-[15px] px-1 py-2.5 whitespace-nowrap transition-colors ${
-                tab === key ? "btn-brand font-semibold" : "text-muted"
+                tab === key ? "bg-brand font-semibold text-on-brand" : "text-muted"
               }`}
             >
               {label}
@@ -182,7 +182,7 @@ function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
   const remove = () => removeTask(trip.id, task.id);
 
   return (
-    <li className="rounded-[18px] glass-card p-3.5">
+    <li className="rounded-[20px] card p-3.5">
       <div className="flex gap-3">
         <Check checked={task.done} onChange={toggle} label={task.text} />
         <div className="min-w-0 flex-1">
@@ -257,7 +257,7 @@ function TasksTab({ trip }: { trip: Trip }) {
         <Field label="Nhắc lúc (không bắt buộc)">
           <input type="datetime-local" className={inputClass} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
         </Field>
-        <button type="submit" className="w-full rounded-xl btn-brand py-3 font-semibold">
+        <button type="submit" className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold">
           Thêm
         </button>
       </form>
@@ -309,7 +309,7 @@ function PackingTab({ trip }: { trip: Trip }) {
             <h2 className="mb-2 text-sm font-semibold text-muted">
               {CATEGORY_LABEL[cat]} · {items.filter((i) => i.done).length}/{items.length}
             </h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-[18px] glass-card">
+            <ul className="divide-y divide-line overflow-hidden rounded-[20px] card">
               {items.map((item) => (
                 <li key={item.id} className="flex items-start gap-3 px-3.5 py-3">
                   <Check checked={item.done} onChange={() => toggle(item)} label={item.text} />
@@ -337,7 +337,7 @@ function PackingTab({ trip }: { trip: Trip }) {
             ))}
           </select>
         </Field>
-        <button type="submit" className="w-full rounded-xl btn-brand py-3 font-semibold">
+        <button type="submit" className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold">
           Thêm
         </button>
       </form>
@@ -359,7 +359,7 @@ function InfoTab({ trip }: { trip: Trip }) {
         {legs.length === 0 && <p className="mb-3 text-sm text-muted">Chưa có chặng nào.</p>}
         <ul className="mb-3 space-y-2">
           {legs.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-2 rounded-[18px] glass-card px-3.5 py-3">
+            <li key={t.id} className="flex items-center justify-between gap-2 rounded-[20px] card px-3.5 py-3">
               <span>
                 <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
                 <span className="block text-sm text-muted">{formatDateTime(t.departAt)}</span>
@@ -399,7 +399,7 @@ function InfoTab({ trip }: { trip: Trip }) {
       <MembersCard trip={trip} />
 
       {trip.tags.length > 0 && (
-        <section className="rounded-[18px] glass-card p-4 text-sm">
+        <section className="rounded-[20px] card p-4 text-sm">
           <span className="text-muted">Kiểu chuyến: </span>
           {trip.tags.map((t) => TAG_LABEL[t]).join(", ")}
         </section>

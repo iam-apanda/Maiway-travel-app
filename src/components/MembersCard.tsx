@@ -24,7 +24,7 @@ export function MembersCard({ trip }: { trip: Trip }) {
 
   if (ended)
     return (
-      <section className="space-y-1 rounded-[18px] glass-card p-4 text-sm">
+      <section className="space-y-1 rounded-[20px] card p-4 text-sm">
         <p>
           <span className="text-muted">Đi cùng: </span>
           {TRAVEL_TYPE_LABEL[trip.travelType]}
@@ -77,7 +77,7 @@ export function MembersCard({ trip }: { trip: Trip }) {
   };
 
   return (
-    <section className="space-y-3 rounded-[18px] glass-card p-4">
+    <section className="space-y-3 rounded-[20px] card p-4">
       <div>
         <h2 className="mb-2 text-sm font-medium text-muted">Đi cùng ai</h2>
         <div className="flex flex-wrap gap-2">

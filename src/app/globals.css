@@ -31,6 +31,12 @@
   --sun: #ffb84d; /* Sunshine */
   --sun-soft: #fff0d6;
   --coral: #f47f5d;
+  /* Tag pairs from the component sheet: tinted ground + darker text (≥4.5:1). */
+  --sun-card: #fff6e6; /* budget tile */
+  --coral-soft: #fde7e0;
+  --coral-text: #b5492e;
+  --clay-soft: #f3e6d8;
+  --clay-text: #8e5a36;
   --success: #1e7560;
   --success-soft: #e3f3ee;
   --danger: #b23c3c;
@@ -38,18 +44,18 @@
   --warn: #93600f;
   --warn-soft: #fff0d6;
 
-  /* Glass level 1 (~88% white): nav, tab bars and panels over the plain ground. */
-  --glass-bg: rgba(255, 255, 255, 0.88);
-  --glass-border: #ffffff;
-  /* Functional cards are solid: lists, budgets and payments never blur. */
-  --glass-solid-bg: #ffffff;
-  --glass-shadow: 0 8px 32px rgba(22, 90, 100, 0.08);
-  /* Hero: the app-icon gradient, Aqua into Deep Ocean, with white text. */
-  --hero-bg: linear-gradient(150deg, #1fa3b0 0%, #167d91 55%, #0f6b7d 100%);
-  --hero-fg: #ffffff;
-  /* Glass level 2 (22% white), only on the gradient. */
-  --hero-chip: rgba(255, 255, 255, 0.22);
-  --hero-track: rgba(255, 255, 255, 0.25);
+  /*
+   * Glass, 3 levels ("Moderate"). Glass is only visible over a photo or colour,
+   * so levels 2–3 sit on the ocean gradients only; plain Sea Mist gets level 1.
+   * Lists, budgets, payments and tables are solid white cards.
+   */
+  --card-shadow: 0 8px 32px rgba(22, 90, 100, 0.08);
+  /* Photo ground when there is no photo: Open Sky → Ocean Aqua → Deep Ocean. */
+  --ocean-gradient: linear-gradient(170deg, #91d5f0 0%, #35c6c8 55%, #167d91 100%);
+  /* Travel Wallet ground: sky light top-left, sunshine bottom-right, over aqua. */
+  --wallet-gradient:
+    radial-gradient(70% 90% at 0% 0%, #91d5f0 0%, rgba(145, 213, 240, 0) 70%),
+    radial-gradient(60% 80% at 100% 100%, #ffb84d 0%, rgba(255, 184, 77, 0) 70%), #35c6c8;
 }
 
 @theme inline {
@@ -72,6 +78,11 @@
   --color-sun: var(--sun);
   --color-sun-soft: var(--sun-soft);
   --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-coral-text: var(--coral-text);
+  --color-clay-soft: var(--clay-soft);
+  --color-clay-text: var(--clay-text);
+  --color-sun-card: var(--sun-card);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
@@ -105,35 +116,50 @@
   font-weight: 500;
 }
 
-/* Glass level 1: stats tiles, tab bars, nav. */
-@utility glass {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+/* Solid card (Cloud White, radius 20 set by the caller): lists, money, forms. */
+@utility card {
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
-/* Solid card for list rows: important data reads first. */
-@utility glass-card {
-  background: var(--glass-solid-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+/* Glass for navigation: bottom nav, tab bars, sidebar (88% white, blur 18). */
+@utility glass-nav {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid #ffffff;
+  box-shadow: 0 8px 32px rgba(22, 90, 100, 0.14);
 }
 
-/* The big "current trip" card: the ocean gradient with white text. */
-@utility hero-card {
-  background: var(--hero-bg);
-  color: var(--hero-fg);
-  box-shadow: 0 8px 32px rgba(22, 90, 100, 0.16);
+/* Glass level 1 (80% white, blur 16): a text panel over a gradient or photo. */
+@utility glass-1 {
+  background: rgba(255, 255, 255, 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
 }
 
-/* Glass level 2 chip or button, on the hero gradient only. */
-@utility hero-glass {
-  background: var(--hero-chip);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+/* Glass level 2 (26% white, blur 20): buttons, chips, fields on a gradient or photo. */
+@utility glass-2 {
+  background: rgba(255, 255, 255, 0.26);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* Ocean gradient ground (Home header, destination covers). */
+@utility bg-ocean-gradient {
+  background: var(--ocean-gradient);
+}
+
+/* Travel Wallet ground: holds a glass-1 panel with Deep Ink text. */
+@utility bg-wallet-gradient {
+  background: var(--wallet-gradient);
+}
+
+/* Journey line between timeline steps: Open Sky dashes. */
+@utility journey-line {
+  background: repeating-linear-gradient(var(--brand-light) 0 4px, transparent 4px 8px);
 }
 
 /* Fill of a progress bar: Aqua into Deep Ocean. */

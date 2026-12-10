@@ -25,7 +25,7 @@ export function TransportForm({
   const setDepartAt = setPicked;
 
   return (
-    <div className="space-y-3 rounded-[18px] glass-card p-4">
+    <div className="space-y-3 rounded-[20px] card p-4">
       <div className="flex flex-wrap gap-2">
         {MODES.map((m) => (
           <Chip key={m} selected={mode === m} onClick={() => setMode(m)}>
@@ -58,12 +58,12 @@ export function TransportForm({
             setFrom("");
             setTo("");
           }}
-          className="flex-1 rounded-xl btn-brand py-3 font-semibold disabled:opacity-50"
+          className="btn-brand flex h-12 flex-1 items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-50"
         >
           Thêm chặng
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="rounded-xl border border-line px-4 py-3 font-medium">
+          <button type="button" onClick={onCancel} className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong">
             Huỷ
           </button>
         )}

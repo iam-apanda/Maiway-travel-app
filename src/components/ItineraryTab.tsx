@@ -97,7 +97,7 @@ function ItineraryForm({
   };
 
   return (
-    <form onSubmit={save} className="glass-card space-y-3 rounded-[18px] p-4 ring-1 ring-brand-strong">
+    <form onSubmit={save} className="card space-y-3 rounded-[20px] p-4 ring-1 ring-brand-strong">
       <h3 className="font-semibold">{d.editingId ? "Sửa hoạt động" : "Thêm hoạt động"}</h3>
       <Field label="Hoạt động">
         <input
@@ -151,10 +151,10 @@ function ItineraryForm({
       </Field>
       {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" className="flex-1 rounded-xl btn-brand py-3 font-semibold">
+        <button type="submit" className="btn-brand flex h-12 flex-1 items-center justify-center rounded-[14px] text-[15px] font-semibold">
           Lưu
         </button>
-        <button type="button" onClick={onDone} className="rounded-xl border border-line px-4 py-3 font-medium">
+        <button type="button" onClick={onDone} className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong">
           Huỷ
         </button>
       </div>
@@ -191,10 +191,10 @@ function EntryCard({
       <div className="flex gap-3">
         <div className="flex w-11 shrink-0 flex-col items-center pt-3.5">
           <span className="text-[13px] font-bold text-accent tabular-nums">{time(entry.start)}</span>
-          <span className="mt-1.5 min-h-5 w-0.5 flex-1 rounded-full bg-brand/60" aria-hidden />
+          <span className="journey-line mt-1.5 min-h-5 w-0.5 flex-1" aria-hidden />
         </div>
         <div
-          className={`glass-card min-w-0 flex-1 rounded-[18px] p-3.5 ${
+          className={`card min-w-0 flex-1 rounded-[20px] p-3.5 ${
             entry.isFixed ? "ring-1 ring-brand-strong" : ""
           } flex items-start gap-3`}
         >
@@ -265,7 +265,7 @@ function GapCard({ gap, onPlan }: { gap: Gap; onPlan: () => void }) {
       <button
         type="button"
         onClick={onPlan}
-        className="flex-1 rounded-[18px] border border-dashed border-warn/60 bg-warn-soft/80 p-3 text-left"
+        className="flex-1 rounded-[20px] border border-dashed border-warn/60 bg-warn-soft/80 p-3 text-left"
       >
         <p className="text-sm font-semibold text-warn">Trống {formatDuration(gap.minutes)}</p>
         <p className="text-xs text-muted">
@@ -314,7 +314,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
 
   return (
     <div className="space-y-4">
-      <div className="glass flex gap-2 overflow-x-auto rounded-[20px] p-1.5">
+      <div className="glass-nav flex gap-2 overflow-x-auto rounded-[20px] p-1.5">
         {days.map((d, i) => {
           const busy = dayEntries(trip, d).length;
           return (
@@ -327,7 +327,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
               }}
               aria-pressed={d === day}
               className={`min-w-[92px] flex-1 shrink-0 rounded-[15px] px-3 py-2 text-center ${
-                d === day ? "btn-brand" : "text-muted"
+                d === day ? "bg-brand text-on-brand" : "text-muted"
               }`}
             >
               <span className="block text-xs opacity-80">Ngày {i + 1}</span>
@@ -380,7 +380,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
           <button
             type="button"
             onClick={addNew}
-            className="btn-brand flex h-[50px] w-full items-center justify-center gap-2 rounded-[18px] font-bold"
+            className="btn-brand flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold"
           >
             <PlusIcon size={18} />
             Thêm hoạt động

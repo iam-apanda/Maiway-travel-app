@@ -68,7 +68,7 @@ export function ItineraryImport({ trip, onClose }: { trip: Trip; onClose: () => 
   };
 
   return (
-    <section className="glass space-y-3 rounded-[20px] p-4" aria-label="Nhập lịch trình từ file">
+    <section className="card space-y-3 rounded-[20px] p-4" aria-label="Nhập lịch trình từ file">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-bold">Nhập từ file Excel / CSV</h3>
@@ -146,7 +146,7 @@ export function ItineraryImport({ trip, onClose }: { trip: Trip; onClose: () => 
                 Hoàn tác lần nhập này
               </button>
             )}
-            <button type="button" onClick={onClose} className="btn-brand min-h-11 flex-1 rounded-2xl text-sm font-semibold">
+            <button type="button" onClick={onClose} className="btn-brand h-12 flex-1 rounded-[14px] text-[15px] font-semibold">
               Xong
             </button>
           </div>
@@ -241,7 +241,7 @@ function Preview({
           type="button"
           disabled={chosen.length === 0}
           onClick={() => onImport(chosen.map((r) => r.item!))}
-          className="btn-brand min-h-11 flex-1 rounded-2xl text-sm font-semibold disabled:opacity-50"
+          className="btn-brand h-12 flex-1 rounded-[14px] text-[15px] font-semibold disabled:opacity-50"
         >
           Thêm {chosen.length} hoạt động
         </button>

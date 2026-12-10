@@ -1,8 +1,7 @@
 <p align="center">
-  <img src="public/icon.svg" alt="Maiway" width="96" height="96">
+  <img src="docs/brand/maiway-logo.png" alt="maiway." width="420">
 </p>
 
-<h1 align="center">maiway.</h1>
 <p align="center"><em>Your journey. Your way.</em><br>Lên kế hoạch, nhắc việc, chia chi phí và ghi lại chuyến đi.</p>
 
 ---

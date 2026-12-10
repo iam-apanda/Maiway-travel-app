@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { PlusIcon } from "@/components/icons";
-import { Chip, Field, IconBadge, inputClass } from "@/components/ui";
+import { Chip, Field, IconBadge, Tag, inputClass, primaryButtonClass } from "@/components/ui";
 import { formatDate, toLocal } from "@/lib/datetime";
 import { tripDays } from "@/lib/itinerary";
 import {
+  EXPENSE_CATEGORY_COLOR,
   EXPENSE_CATEGORY_LABEL,
   SPEND_CATEGORIES,
   formatVnd,
@@ -59,67 +60,88 @@ function BudgetCard({ trip }: { trip: Trip }) {
   };
 
   return (
-    <section className="hero-card flex flex-col gap-3 rounded-3xl px-5 py-[18px]">
-      <div className="flex items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[13px]">Đã chi</span>
-          <span className="text-[30px] leading-tight font-bold tracking-tight">{formatVnd(spent)}</span>
-        </div>
-        {!editing && (
-          <button
-            type="button"
-            onClick={() => {
-              setText(budget ? String(budget) : "");
-              setError("");
-              setEditing(true);
-            }}
-            className="min-h-11 pb-1.5 text-[13px] underline-offset-2 hover:underline"
-          >
-            {budget ? `/ ${formatVnd(budget)}` : "Đặt ngân sách"}
-          </button>
-        )}
-      </div>
-
-      {editing ? (
-        <form onSubmit={save} className="flex flex-col gap-2 [&_label>span]:text-white">
-          <Field label="Ngân sách cả chuyến (để trống để bỏ)">
-            <input
-              className={inputClass}
-              inputMode="decimal"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="5.000.000 hoặc 5tr"
-              autoFocus
-            />
-          </Field>
-          {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
-          <div className="flex gap-2">
-            <button type="submit" className="flex-1 rounded-[14px] bg-white py-2.5 font-semibold text-fg">
-              Lưu
-            </button>
-            <button type="button" onClick={() => setEditing(false)} className="hero-glass rounded-[14px] px-4 py-2.5 font-medium">
-              Huỷ
-            </button>
+    // Travel Wallet: sky and sunshine light over Ocean Aqua; the figures sit on a
+    // level-1 glass panel (80% white) in Deep Ink, so they read like a solid card.
+    <section className="bg-wallet-gradient rounded-3xl p-[18px] text-fg">
+      <div className="glass-1 flex flex-col gap-2.5 rounded-[18px] p-4">
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[13px] font-semibold text-accent">Đã chi</span>
+            <span className="text-[30px] leading-none font-extrabold tracking-[-0.03em]">{formatVnd(spent)}</span>
           </div>
-        </form>
-      ) : budget ? (
-        <>
-          <div className="flex items-center gap-2.5">
-            <div className="h-2 flex-1 rounded-full bg-[var(--hero-track)]" aria-hidden>
+          {!editing && (
+            <button
+              type="button"
+              onClick={() => {
+                setText(budget ? String(budget) : "");
+                setError("");
+                setEditing(true);
+              }}
+              className="min-h-11 pb-1 text-[13px] text-muted underline-offset-2 hover:underline"
+            >
+              {budget ? `/ ${formatVnd(budget)}` : "Đặt ngân sách"}
+            </button>
+          )}
+        </div>
+
+        {editing ? (
+          <form onSubmit={save} className="flex flex-col gap-2">
+            <Field label="Ngân sách cả chuyến (để trống để bỏ)">
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="5.000.000 hoặc 5tr"
+                autoFocus
+              />
+            </Field>
+            {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+            <div className="flex gap-2">
+              <button type="submit" className={`${primaryButtonClass} flex-1`}>
+                Lưu
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong"
+              >
+                Huỷ
+              </button>
+            </div>
+          </form>
+        ) : budget ? (
+          <>
+            <div className="h-2.5 rounded-full bg-line" aria-hidden>
               <div
-                className={`h-2 rounded-full ${pct > 100 ? "bg-coral" : "bg-sun"}`}
+                className={`h-2.5 rounded-full ${pct > 100 ? "bg-coral" : "bar-brand"}`}
                 style={{ width: `${Math.min(pct, 100)}%` }}
               />
             </div>
-            <span className="text-[13px] font-semibold">{pct}%</span>
-          </div>
-          <span className={`text-[13px] font-semibold ${left < 0 ? "text-[#ffcf80]" : ""}`}>
-            {left >= 0
-              ? `Còn lại ${formatVnd(left)}${days > 0 ? ` · khoảng ${formatVndShort(left / days)}/ngày` : ""}`
-              : `Vượt ngân sách ${formatVnd(-left)}`}
-          </span>
-        </>
-      ) : null}
+            <div className="flex items-center justify-between gap-2 text-[13px]">
+              <span>
+                {left >= 0 ? (
+                  <>
+                    Còn <b>{formatVnd(left)}</b>
+                    {days > 0 ? ` · ~${formatVndShort(left / days)}/ngày` : ""}
+                  </>
+                ) : (
+                  <>
+                    Vượt <b>{formatVnd(-left)}</b>
+                  </>
+                )}
+              </span>
+              {left < 0 ? (
+                <Tag tone="coral">Vượt ngân sách</Tag>
+              ) : pct >= 90 ? (
+                <Tag tone="sun">Sắp chạm trần</Tag>
+              ) : (
+                <Tag tone="success">Đúng kế hoạch</Tag>
+              )}
+            </div>
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -184,7 +206,7 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
   };
 
   return (
-    <form onSubmit={save} className="glass-card space-y-3 rounded-[18px] p-4 ring-1 ring-brand-strong">
+    <form onSubmit={save} className="card space-y-3 rounded-[20px] p-4 ring-1 ring-brand-strong">
       <h3 className="font-semibold">{expense ? "Sửa khoản chi" : "Thêm khoản chi"}</h3>
       <Field label="Khoản chi">
         <input
@@ -267,10 +289,10 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
       )}
       {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" className="flex-1 rounded-xl btn-brand py-3 font-semibold">
+        <button type="submit" className="btn-brand flex h-12 flex-1 items-center justify-center rounded-[14px] text-[15px] font-semibold">
           Lưu
         </button>
-        <button type="button" onClick={onDone} className="rounded-xl border border-line px-4 py-3 font-medium">
+        <button type="button" onClick={onDone} className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong">
           Huỷ
         </button>
       </div>
@@ -282,11 +304,11 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
 
 /**
  * Who owes whom. Each line has "Đã trả" to record that one repayment; "Tất toán hết"
- * records them all. `className` replaces the default glass card frame.
+ * records them all. `className` replaces the default card frame.
  */
 export function SettleCard({
   trip,
-  className = "glass rounded-[20px] px-4 py-3.5",
+  className = "card rounded-[20px] px-4 py-3.5",
 }: {
   trip: Trip;
   className?: string;
@@ -370,7 +392,7 @@ function ExpenseRow({ trip, expense, onEdit }: { trip: Trip; expense: Expense; o
           .join(" · ");
 
   return (
-    <li className="glass-card flex items-center gap-3 rounded-2xl py-2 pr-1 pl-3">
+    <li className="card flex items-center gap-3 rounded-2xl py-2 pr-1 pl-3">
       <button
         type="button"
         onClick={onEdit}
@@ -415,6 +437,7 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
 
   const spending = trip.expenses.filter(isSpending);
   const byCategory = (c: ExpenseCategory) => spending.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0);
+  const spentTotal = spending.reduce((s, e) => s + e.amount, 0);
   const recent = [...trip.expenses].sort(
     (a, b) => b.spentOn.localeCompare(a.spentOn) || b.createdAt.localeCompare(a.createdAt),
   );
@@ -427,11 +450,20 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
 
       <div className="grid grid-cols-2 gap-2.5">
         {SPEND_CATEGORIES.map((c) => (
-          <div key={c} className="glass flex items-center gap-2.5 rounded-[18px] p-3">
+          <div key={c} className="card flex items-center gap-2.5 rounded-[20px] p-3">
             <IconBadge size={34}>{initial(c)}</IconBadge>
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-xs text-muted">{EXPENSE_CATEGORY_LABEL[c]}</span>
               <span className="text-[15px] font-bold tabular-nums">{formatVndShort(byCategory(c))}</span>
+              <span className="h-1.5 rounded-full bg-line" aria-hidden>
+                <span
+                  className="block h-1.5 rounded-full"
+                  style={{
+                    width: `${spentTotal ? Math.round((byCategory(c) / spentTotal) * 100) : 0}%`,
+                    background: EXPENSE_CATEGORY_COLOR[c],
+                  }}
+                />
+              </span>
             </div>
           </div>
         ))}
@@ -476,7 +508,7 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             aria-label="Thêm khoản chi"
-            className="btn-brand pointer-events-auto flex size-[60px] items-center justify-center rounded-full border-[3px] border-bg"
+            className="btn-brand pointer-events-auto flex size-14 items-center justify-center rounded-[18px] shadow-[0_10px_24px_rgba(53,198,200,0.45)]"
           >
             <PlusIcon size={24} />
           </button>

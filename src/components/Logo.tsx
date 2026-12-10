@@ -25,14 +25,20 @@ const SOLID: Record<"ink" | "ocean" | "white", string> = {
   white: "#FFFFFF",
 };
 
-/** The brush "M". `size` is its width in px (it is about 2.2 times wider than tall); min 24px. */
+/**
+ * The brush "M". `size` is its width in px (it is 2.2 times wider than tall); min 24px.
+ * `destination` adds variant B: a Sunshine square at the end of the stroke, the same
+ * shape as the wordmark dot. For splash and onboarding only, never small icons.
+ */
 export function LogoMark({
   size = 44,
   tone = "gradient",
+  destination = false,
   className = "",
 }: {
   size?: number;
   tone?: MarkTone;
+  destination?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -54,6 +60,7 @@ export function LogoMark({
         </defs>
       )}
       <path d={M_PATH} fill={gradient ? `url(#${id})` : SOLID[tone as keyof typeof SOLID]} />
+      {destination && <rect x="101" y="38" width="8" height="8" fill="#FFB84D" />}
     </svg>
   );
 }
@@ -86,13 +93,30 @@ export function Wordmark({
   );
 }
 
-/** Mark + wordmark, as on the logo sheet. `size` is the wordmark's font size in px. */
-export function Logo({ size = 32 }: { size?: number }) {
+/**
+ * Mark + wordmark, measured from the logo sheet: the mark is 2.375 times the
+ * wordmark size wide (190px at 80px) with a 0.225em gap (18px at 80px).
+ * `size` is the wordmark font size in px. `onColor`: white mark and word with a
+ * Sunshine dot, for gradients and photos. `destination`: variant B mark.
+ */
+export function Logo({
+  size = 32,
+  onColor = false,
+  destination = false,
+}: {
+  size?: number;
+  onColor?: boolean;
+  destination?: boolean;
+}) {
   return (
     // Pair with visible or sr-only text "Maiway"; the logo itself is decorative.
-    <span className="inline-flex items-center gap-[0.3em]" style={{ fontSize: size }}>
-      <LogoMark size={Math.round(size * 2.3)} />
-      <Wordmark size={size} />
+    <span className="inline-flex items-center gap-[0.225em]" style={{ fontSize: size }}>
+      <LogoMark
+        size={Math.round(size * 2.375)}
+        tone={onColor ? "white" : "gradient"}
+        destination={destination}
+      />
+      <Wordmark size={size} color={onColor ? "#FFFFFF" : undefined} dot={onColor ? "#FFB84D" : undefined} />
     </span>
   );
 }

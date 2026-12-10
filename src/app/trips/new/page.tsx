@@ -91,7 +91,7 @@ export default function NewTripPage() {
             ))}
           </div>
           {travelType !== "solo" && (
-            <div className="mt-3 rounded-[18px] glass-card p-4">
+            <div className="mt-3 rounded-[20px] card p-4">
               <p className="mb-2 text-sm text-muted">Thành viên (dùng để chia chi phí sau này)</p>
               <div className="mb-3 flex flex-wrap gap-2">
                 {members.map((m) => (
@@ -151,7 +151,7 @@ export default function NewTripPage() {
           {transports.length > 0 && (
             <ul className="mb-3 space-y-2">
               {transports.map((t, i) => (
-                <li key={i} className="flex items-center justify-between gap-2 rounded-xl glass-card px-3.5 py-2.5 text-sm">
+                <li key={i} className="flex items-center justify-between gap-2 rounded-xl card px-3.5 py-2.5 text-sm">
                   <span>
                     <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
                     <span className="block text-muted">{formatDateTime(t.departAt)}</span>
@@ -173,7 +173,7 @@ export default function NewTripPage() {
 
         {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
 
-        <button type="submit" className="w-full rounded-2xl btn-brand py-3.5 text-base font-semibold">
+        <button type="submit" className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold">
           Tạo chuyến đi
         </button>
       </form>

@@ -27,19 +27,46 @@ export function Chip({
   );
 }
 
-/** 44px round frosted button for icon-only actions (back, map…). */
+/** 44px round solid white button for icon-only actions (back, map…), as in the brief. */
 export const circleButtonClass =
-  "glass flex size-11 shrink-0 items-center justify-center rounded-full text-fg";
+  "flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-fg shadow-[0_4px_16px_rgba(22,90,100,0.08)]";
 
-/** Small tag (radius 8), e.g. "Còn 42 ngày": Aqua tint with Deep Ocean text. */
-export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
+/** Primary button: 48px tall, radius 14, 15px/600, Ocean Aqua with Deep Ink text. */
+export const primaryButtonClass =
+  "btn-brand inline-flex h-12 items-center justify-center gap-2 rounded-[14px] px-5 text-[15px] font-semibold disabled:opacity-60";
+
+const TAG_TONE = {
+  aqua: "bg-brand/15 text-accent", // upcoming, sea, fixed
+  sun: "bg-sun-soft text-warn", // ongoing, heritage
+  success: "bg-success-soft text-success", // done, on plan
+  coral: "bg-coral-soft text-coral-text", // over budget, overdue
+  clay: "bg-clay-soft text-clay-text", // mountain
+  neutral: "bg-line text-muted",
+} as const;
+export type TagTone = keyof typeof TAG_TONE;
+
+/** Status tag, radius 8, from the component sheet's tag set. */
+export function Tag({
+  tone = "aqua",
+  children,
+  className = "",
+}: {
+  tone?: TagTone;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <span
-      className={`shrink-0 rounded-lg bg-brand/15 px-2.5 py-1 text-xs font-semibold text-accent ${className}`}
+      className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${TAG_TONE[tone]} ${className}`}
     >
       {children}
     </span>
   );
+}
+
+/** Aqua tag, e.g. "Còn 42 ngày". */
+export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <Tag className={className}>{children}</Tag>;
 }
 
 /** Soft Mint tile holding an icon or an initial, icon in Deep Ocean. */

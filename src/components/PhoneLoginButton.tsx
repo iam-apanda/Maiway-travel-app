@@ -111,7 +111,7 @@ export function PhoneLoginButton({ className = "w-full py-2" }: { className?: st
                 Đóng
               </button>
               {(state.kind === "error" || expired) && (
-                <button type="button" onClick={open} className="flex-1 rounded-2xl btn-brand py-3 text-sm font-semibold">
+                <button type="button" onClick={open} className="btn-brand h-12 flex-1 rounded-[14px] text-[15px] font-semibold">
                   Tạo mã mới
                 </button>
               )}

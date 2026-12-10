@@ -75,7 +75,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
     <main className="pt-12">
       <div className="mb-8 text-center">
         <h1 className="flex justify-center">
-          <Logo size={34} />
+          <Logo size={34} destination />
           <span className="sr-only">Maiway</span>
         </h1>
         <p className="mt-1 text-sm text-muted">Lên kế hoạch và ghi lại chuyến đi của bạn</p>
@@ -97,7 +97,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-2xl btn-brand py-3.5 font-semibold disabled:opacity-60"
+            className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
           >
             {busy ? "Đang gửi…" : "Gửi mã đăng nhập"}
           </button>
@@ -125,7 +125,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-2xl btn-brand py-3.5 font-semibold disabled:opacity-60"
+            className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
           >
             {busy ? "Đang kiểm tra…" : "Đăng nhập"}
           </button>

@@ -5,10 +5,10 @@ import type { ReactNode } from "react";
 import { SettleCard } from "@/components/ExpensesTab";
 import { PinIcon, PlaneIcon } from "@/components/icons";
 import { AppIcon, Wordmark } from "@/components/Logo";
-import { IconBadge, Pill } from "@/components/ui";
+import { IconBadge, Tag } from "@/components/ui";
 import { formatLongDate, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
-import { EXPENSE_CATEGORY_LABEL, SPEND_CATEGORIES, formatVnd, formatVndShort, isSpending, settleUp, totalSpent } from "@/lib/money";
+import { EXPENSE_CATEGORY_COLOR, EXPENSE_CATEGORY_LABEL, SPEND_CATEGORIES, formatVnd, formatVndShort, isSpending, settleUp, totalSpent } from "@/lib/money";
 import { useExpensesReady } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
@@ -35,10 +35,10 @@ function SideLink({ href, active, children }: { href: string; active?: boolean; 
 function Sidebar({ trip, footer }: { trip: Trip; footer?: ReactNode }) {
   const tab = (t: string) => `/trips/${trip.id}?tab=${t}`;
   return (
-    <nav className="glass sticky top-6 flex w-[240px] shrink-0 flex-col gap-1.5 self-start rounded-3xl px-3.5 py-6">
+    <nav className="glass-nav sticky top-6 flex w-[240px] shrink-0 flex-col gap-1.5 self-start rounded-3xl px-3.5 py-6">
       <span className="flex items-center gap-2.5 px-2.5 pb-[18px]">
         <AppIcon size={36} />
-        <Wordmark size={24} />
+        <Wordmark size={28} />
         <span className="sr-only">Maiway</span>
       </span>
       <SideLink href="/" active>
@@ -54,7 +54,7 @@ function Sidebar({ trip, footer }: { trip: Trip; footer?: ReactNode }) {
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
-    <div className="glass flex flex-col gap-1 rounded-[18px] p-3.5">
+    <div className="card flex flex-col gap-1 rounded-[20px] p-3.5">
       <span className="text-xs text-muted">{label}</span>
       <span className="text-xl font-bold tabular-nums">{value}</span>
     </div>
@@ -107,13 +107,15 @@ export function TripOverview({
 
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="flex flex-wrap items-stretch gap-5">
-          <section className="hero-card flex flex-[2_1_420px] flex-col gap-3.5 rounded-3xl px-[26px] py-[22px]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="hero-glass rounded-lg px-2.5 py-1 text-xs font-semibold">{status}</span>
+          {/* Editorial card: ocean gradient (the photo ground), level-2 glass controls on it,
+              and the trip name on a level-1 glass panel in Deep Ink so it stays easy to read. */}
+          <section className="bg-ocean-gradient flex min-h-[250px] flex-[2_1_420px] flex-col justify-between gap-6 rounded-3xl p-3.5 shadow-[0_8px_32px_rgba(22,90,100,0.12)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1.5 pt-1 text-white">
+              <span className="glass-2 rounded-lg px-2.5 py-1 text-xs font-semibold">{status}</span>
               <div className="flex gap-2">
                 <Link
                   href={`/trips/${trip.id}?tab=money`}
-                  className="hero-glass flex h-11 items-center rounded-[14px] px-3.5 text-sm font-semibold"
+                  className="glass-2 flex h-11 items-center rounded-[14px] px-3.5 text-sm font-semibold"
                 >
                   Thêm khoản chi
                 </Link>
@@ -125,26 +127,26 @@ export function TripOverview({
                 </Link>
               </div>
             </div>
-            <h1 className="text-[34px] leading-tight font-extrabold">
-              {trip.destination || trip.name} · {formatShortRange(trip.startDate, trip.endDate)}
-            </h1>
-            {budget ? (
-              <div className="flex items-center gap-3">
-                <div className="h-2 flex-1 rounded-full bg-[var(--hero-track)]" aria-hidden>
-                  <div
-                    className={`h-2 rounded-full ${pct > 100 ? "bg-coral" : "bg-sun"}`}
-                    style={{ width: `${Math.min(pct, 100)}%` }}
-                  />
+            <div className="glass-1 flex flex-col gap-2 rounded-[18px] px-[18px] py-3.5 text-fg">
+              <h1 className="text-[28px] leading-tight font-extrabold">
+                {trip.destination || trip.name} · {formatShortRange(trip.startDate, trip.endDate)}
+              </h1>
+              {budget ? (
+                <div className="flex items-center gap-3">
+                  <div className="h-2 flex-1 rounded-full bg-line" aria-hidden>
+                    <div
+                      className={`h-2 rounded-full ${pct > 100 ? "bg-coral" : "bar-brand"}`}
+                      style={{ width: `${Math.min(pct, 100)}%` }}
+                    />
+                  </div>
+                  <span className="text-sm font-semibold">
+                    Đã chi {formatVndShort(spent)} / {formatVndShort(budget)}
+                  </span>
                 </div>
-                <span className="text-sm font-semibold">
-                  Đã chi {formatVndShort(spent)} / {formatVndShort(budget)}
-                </span>
-              </div>
-            ) : (
-              <span className="text-sm font-semibold">
-                Đã chi {formatVndShort(spent)} · chưa đặt ngân sách
-              </span>
-            )}
+              ) : (
+                <span className="text-sm font-semibold">Đã chi {formatVndShort(spent)} · chưa đặt ngân sách</span>
+              )}
+            </div>
           </section>
 
           <div className="grid flex-[1_1_260px] grid-cols-2 gap-3">
@@ -156,7 +158,7 @@ export function TripOverview({
         </div>
 
         <div className="flex flex-wrap items-start gap-5">
-          <section className="glass-card flex min-w-0 flex-[3_1_420px] flex-col rounded-3xl px-6 py-5">
+          <section className="card flex min-w-0 flex-[3_1_420px] flex-col rounded-3xl px-6 py-5">
             <h2 className="mb-2 text-[17px] font-bold">
               Ngày {dayNo} · {formatLongDate(day)}
             </h2>
@@ -188,14 +190,14 @@ export function TripOverview({
                           .join(" · ")}
                       </span>
                     </div>
-                    {e.isFixed ? <Pill>Cố định</Pill> : <span className="text-xs text-muted">Linh hoạt</span>}
+                    {e.isFixed ? <Tag>Cố định</Tag> : <Tag tone="neutral">Linh hoạt</Tag>}
                   </li>
                 ))}
               </ul>
             )}
           </section>
 
-          <section className="glass flex min-w-0 flex-[2_1_300px] flex-col gap-3.5 rounded-3xl px-6 py-5">
+          <section className="card flex min-w-0 flex-[2_1_300px] flex-col gap-3.5 rounded-3xl px-6 py-5">
             <h2 className="text-[17px] font-bold">Chi phí theo hạng mục</h2>
             {!expensesReady ? (
               <p className="text-sm text-muted">
@@ -211,8 +213,11 @@ export function TripOverview({
                     </div>
                     <div className="h-2 rounded-full bg-line" aria-hidden>
                       <div
-                        className="h-2 rounded-full bar-brand"
-                        style={{ width: `${spent ? Math.round((amount / spent) * 100) : 0}%` }}
+                        className="h-2 rounded-full"
+                        style={{
+                          width: `${spent ? Math.round((amount / spent) * 100) : 0}%`,
+                          background: EXPENSE_CATEGORY_COLOR[c],
+                        }}
                       />
                     </div>
                   </div>

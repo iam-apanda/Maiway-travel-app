@@ -32,7 +32,7 @@ export default function QrConfirm({ tokenHash }: { tokenHash: string }) {
   return (
     <main className="pt-12 text-center">
       <h1 className="mb-2 flex justify-center">
-        <Logo size={34} />
+        <Logo size={34} destination />
         <span className="sr-only">Maiway</span>
       </h1>
       <p className="mb-8 text-sm text-muted">Đăng nhập bằng mã QR từ máy tính</p>
@@ -42,7 +42,7 @@ export default function QrConfirm({ tokenHash }: { tokenHash: string }) {
           type="button"
           onClick={signIn}
           disabled={busy}
-          className="w-full rounded-2xl btn-brand py-3.5 font-semibold disabled:opacity-60"
+          className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
         >
           {busy ? "Đang đăng nhập…" : "Đăng nhập trên thiết bị này"}
         </button>
