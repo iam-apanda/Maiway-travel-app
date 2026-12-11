@@ -1,16 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { Logo } from "@/components/Logo";
 import { Field, inputClass } from "@/components/ui";
 import { resetStore } from "@/lib/store";
 import { createClient } from "@/utils/supabase/client";
 
 const supabase = createClient();
 
+const noSubscribe = () => () => {};
+
+/** Last email used to sign in on this browser, so the form can be filled in next time. */
+const EMAIL_KEY = "maiway:last-email";
+const lastEmail = () => {
+  try {
+    return localStorage.getItem(EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
 export default function LoginForm({ linkError }: { linkError: boolean }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  // The saved email is read only in the browser (the server renders ""); typing replaces it.
+  const savedEmail = useSyncExternalStore(noSubscribe, lastEmail, () => "");
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? savedEmail;
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
@@ -30,6 +46,9 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
     });
     setBusy(false);
     if (error) return setError(error.message);
+    try {
+      localStorage.setItem(EMAIL_KEY, email.trim());
+    } catch {}
     setStep("code");
   };
 
@@ -55,8 +74,10 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
   return (
     <main className="pt-12">
       <div className="mb-8 text-center">
-        <img src="/icon.svg" alt="" className="mx-auto mb-4 size-16" />
-        <h1 className="text-2xl font-bold">Lịch trình</h1>
+        <h1 className="flex justify-center">
+          <Logo size={34} destination />
+          <span className="sr-only">Maiway</span>
+        </h1>
         <p className="mt-1 text-sm text-muted">Lên kế hoạch và ghi lại chuyến đi của bạn</p>
       </div>
 
@@ -76,7 +97,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-2xl btn-brand py-3.5 font-semibold disabled:opacity-60"
+            className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
           >
             {busy ? "Đang gửi…" : "Gửi mã đăng nhập"}
           </button>
@@ -104,7 +125,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-2xl btn-brand py-3.5 font-semibold disabled:opacity-60"
+            className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
           >
             {busy ? "Đang kiểm tra…" : "Đăng nhập"}
           </button>

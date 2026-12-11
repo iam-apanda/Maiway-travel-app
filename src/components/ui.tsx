@@ -5,21 +5,24 @@ import type { ReactNode } from "react";
 export function Chip({
   selected,
   onClick,
+  disabled,
   children,
 }: {
   selected: boolean;
   onClick: () => void;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={selected}
-      className={`rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${
+      className={`rounded-full border px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-40 ${
         selected
-          ? "border-brand bg-brand/40 text-on-brand dark:text-fg"
-          : "border-line glass text-muted"
+          ? "border-brand bg-brand/15 font-semibold text-accent"
+          : "border-line bg-card text-muted"
       }`}
     >
       {children}
@@ -27,27 +30,54 @@ export function Chip({
   );
 }
 
-/** 44px round frosted button for icon-only actions (back, map…). */
+/** 44px round solid white button for icon-only actions (back, map…), as in the brief. */
 export const circleButtonClass =
-  "glass flex size-11 shrink-0 items-center justify-center rounded-full text-fg";
+  "flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-fg shadow-[0_4px_16px_rgba(22,90,100,0.08)]";
 
-/** Small rounded label, e.g. "Còn 42 ngày". */
-export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
+/** Primary button: 48px tall, radius 14, 15px/600, Ocean Aqua with Deep Ink text. */
+export const primaryButtonClass =
+  "btn-brand inline-flex h-12 items-center justify-center gap-2 rounded-[14px] px-5 text-[15px] font-semibold disabled:opacity-60";
+
+const TAG_TONE = {
+  aqua: "bg-brand/15 text-accent", // upcoming, sea, fixed
+  sun: "bg-sun-soft text-warn", // ongoing, heritage
+  success: "bg-success-soft text-success", // done, on plan
+  coral: "bg-coral-soft text-coral-text", // over budget, overdue
+  clay: "bg-clay-soft text-clay-text", // mountain
+  neutral: "bg-line text-muted",
+} as const;
+export type TagTone = keyof typeof TAG_TONE;
+
+/** Status tag, radius 8, from the component sheet's tag set. */
+export function Tag({
+  tone = "aqua",
+  children,
+  className = "",
+}: {
+  tone?: TagTone;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <span
-      className={`shrink-0 rounded-full bg-brand/50 px-2.5 py-1 text-xs font-semibold text-on-brand dark:bg-brand/25 dark:text-fg ${className}`}
+      className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${TAG_TONE[tone]} ${className}`}
     >
       {children}
     </span>
   );
 }
 
-/** Round aqua badge holding an icon or an initial. */
+/** Aqua tag, e.g. "Còn 42 ngày". */
+export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <Tag className={className}>{children}</Tag>;
+}
+
+/** Soft Mint tile holding an icon or an initial, icon in Deep Ocean. */
 export function IconBadge({ children, size = 36 }: { children: ReactNode; size?: number }) {
   return (
     <span
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-brand/40 text-[13px] font-bold text-accent"
+      className="flex shrink-0 items-center justify-center rounded-xl bg-accent-soft text-[13px] font-bold text-ocean"
     >
       {children}
     </span>
@@ -64,13 +94,13 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export const inputClass =
-  "w-full rounded-[14px] border border-line bg-card px-3.5 py-3 text-fg outline-none focus:border-brand-strong focus:ring-2 focus:ring-brand/40";
+  "w-full rounded-xl border-[1.5px] border-line bg-card px-3.5 py-3 text-fg outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/25";
 
 export function Progress({ done, total }: { done: number; total: number }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-brand/25" aria-hidden>
-      <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${pct}%` }} />
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-line" aria-hidden>
+      <div className="h-full bar-brand rounded-full transition-all" style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -92,7 +122,7 @@ export function Check({
       aria-label={label}
       onClick={onChange}
       className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
-        checked ? "border-brand-strong bg-brand text-on-brand" : "border-line bg-card"
+        checked ? "border-brand bg-brand text-on-brand" : "border-line bg-card"
       }`}
     >
       {checked && (

@@ -1,3 +1,11 @@
+<p align="center">
+  <img src="docs/brand/maiway-logo.png" alt="maiway." width="420">
+</p>
+
+<p align="center"><em>Your journey. Your way.</em><br>Lên kế hoạch, nhắc việc, chia chi phí và ghi lại chuyến đi.</p>
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

@@ -29,6 +29,14 @@ export function formatDate(value: string): string {
   return `${WEEKDAY[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
 }
 
+const WEEKDAY_LONG = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+
+/** "Chủ Nhật 13/12" */
+export function formatLongDate(value: string): string {
+  const d = parseLocal(value);
+  return `${WEEKDAY_LONG[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+}
+
 /** "T6, 20/12 · 08:00" */
 export function formatDateTime(value: string): string {
   const d = parseLocal(value);

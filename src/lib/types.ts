@@ -1,5 +1,16 @@
 export type TravelType = "solo" | "family" | "group";
-export type TripTag = "beach" | "cold" | "mountain" | "abroad" | "kids";
+export type TripTag =
+  | "beach"
+  | "island"
+  | "mountain"
+  | "city"
+  | "cold"
+  | "hot"
+  | "domestic"
+  | "abroad"
+  | "kids"
+  | "elderly"
+  | "disability";
 export type TransportMode = "flight" | "bus" | "car" | "train";
 export type PackingCategory =
   | "docs"
@@ -56,6 +67,26 @@ export interface ItineraryItem {
   note?: string;
 }
 
+/** "settle" is a repayment between members (from "Tất toán"); it is not spending. */
+export type ExpenseCategory = "stay" | "food" | "transport" | "other" | "settle";
+
+export interface Expense {
+  id: string;
+  title: string;
+  category: ExpenseCategory;
+  /** Whole đồng */
+  amount: number;
+  /** Member who paid; undefined if that member was removed */
+  paidBy?: string;
+  /** Members sharing the cost equally */
+  splitAmong: string[];
+  /** "YYYY-MM-DD"; the first day when the expense covers several days */
+  spentOn: string;
+  /** "YYYY-MM-DD", last day of a multi-day expense (homestay, car rental…); unset for a single day */
+  spentUntil?: string;
+  createdAt: string;
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -71,5 +102,8 @@ export interface Trip {
   packing: PackingItem[];
   tasks: Task[];
   itinerary: ItineraryItem[];
+  /** Spending limit in đồng; undefined until set on the Chi phí tab */
+  budget?: number;
+  expenses: Expense[];
   createdAt: string;
 }

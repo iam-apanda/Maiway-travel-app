@@ -9,23 +9,26 @@ const MODES = Object.keys(MODE_LABEL) as TransportMode[];
 
 export function TransportForm({
   defaultDate,
+  initial,
   onAdd,
   onCancel,
 }: {
   defaultDate: string;
+  /** Set when editing an existing leg */
+  initial?: Omit<Transport, "id">;
   onAdd: (t: Omit<Transport, "id">) => void;
   onCancel?: () => void;
 }) {
-  const [mode, setMode] = useState<TransportMode>("flight");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [picked, setPicked] = useState("");
+  const [mode, setMode] = useState<TransportMode>(initial?.mode ?? "flight");
+  const [from, setFrom] = useState(initial?.from ?? "");
+  const [to, setTo] = useState(initial?.to ?? "");
+  const [picked, setPicked] = useState(initial?.departAt ?? "");
   // Until the user picks a time, follow the trip's start date (which may be filled in later).
   const departAt = picked || (defaultDate ? `${defaultDate}T08:00` : "");
   const setDepartAt = setPicked;
 
   return (
-    <div className="space-y-3 rounded-[18px] glass-card p-4">
+    <div className="space-y-3 rounded-[20px] card p-4">
       <div className="flex flex-wrap gap-2">
         {MODES.map((m) => (
           <Chip key={m} selected={mode === m} onClick={() => setMode(m)}>
@@ -54,16 +57,17 @@ export function TransportForm({
           type="button"
           disabled={!departAt}
           onClick={() => {
-            onAdd({ mode, from: from.trim(), to: to.trim(), departAt });
+            onAdd({ ...initial, mode, from: from.trim(), to: to.trim(), departAt });
+            if (initial) return;
             setFrom("");
             setTo("");
           }}
-          className="flex-1 rounded-xl btn-brand py-3 font-semibold disabled:opacity-50"
+          className="btn-brand flex h-12 flex-1 items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-50"
         >
-          Thêm chặng
+          {initial ? "Lưu chặng" : "Thêm chặng"}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="rounded-xl border border-line px-4 py-3 font-medium">
+          <button type="button" onClick={onCancel} className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong">
             Huỷ
           </button>
         )}

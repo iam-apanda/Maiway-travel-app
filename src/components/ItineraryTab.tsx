@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PinIcon, PlaneIcon, PlusIcon } from "@/components/icons";
+import { ItineraryImport } from "@/components/ItineraryImport";
 import { Chip, Field, IconBadge, inputClass } from "@/components/ui";
 import { formatDate, shiftHours, toLocal } from "@/lib/datetime";
 import {
@@ -96,7 +97,7 @@ function ItineraryForm({
   };
 
   return (
-    <form onSubmit={save} className="glass-card space-y-3 rounded-[18px] p-4 ring-1 ring-brand-strong">
+    <form onSubmit={save} className="card space-y-3 rounded-[20px] p-4 ring-1 ring-brand-strong">
       <h3 className="font-semibold">{d.editingId ? "Sửa hoạt động" : "Thêm hoạt động"}</h3>
       <Field label="Hoạt động">
         <input
@@ -150,10 +151,10 @@ function ItineraryForm({
       </Field>
       {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" className="flex-1 rounded-xl btn-brand py-3 font-semibold">
+        <button type="submit" className="btn-brand flex h-12 flex-1 items-center justify-center rounded-[14px] text-[15px] font-semibold">
           Lưu
         </button>
-        <button type="button" onClick={onDone} className="rounded-xl border border-line px-4 py-3 font-medium">
+        <button type="button" onClick={onDone} className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong">
           Huỷ
         </button>
       </div>
@@ -182,7 +183,7 @@ function EntryCard({
           href={directionsUrl(entry.place, previousPlace)}
           target="_blank"
           rel="noreferrer"
-          className="mb-2 ml-14 inline-block pl-1 text-xs font-medium text-accent"
+          className="mb-1 ml-14 inline-flex min-h-9 items-center pl-1 text-xs font-medium text-accent"
         >
           ↓ Đường đi từ điểm trước
         </a>
@@ -190,10 +191,10 @@ function EntryCard({
       <div className="flex gap-3">
         <div className="flex w-11 shrink-0 flex-col items-center pt-3.5">
           <span className="text-[13px] font-bold text-accent tabular-nums">{time(entry.start)}</span>
-          <span className="mt-1.5 min-h-5 w-0.5 flex-1 rounded-full bg-brand/60" aria-hidden />
+          <span className="journey-line mt-1.5 min-h-5 w-0.5 flex-1" aria-hidden />
         </div>
         <div
-          className={`glass-card min-w-0 flex-1 rounded-[18px] p-3.5 ${
+          className={`card min-w-0 flex-1 rounded-[20px] p-3.5 ${
             entry.isFixed ? "ring-1 ring-brand-strong" : ""
           } flex items-start gap-3`}
         >
@@ -202,8 +203,8 @@ function EntryCard({
           <div className="flex items-start gap-2">
             <p className="min-w-0 flex-1 font-semibold">{entry.title}</p>
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                entry.isFixed ? "bg-brand/50 text-on-brand dark:text-fg" : "bg-line text-muted"
+              className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold ${
+                entry.isFixed ? "bg-brand/15 text-accent" : "bg-line text-muted"
               }`}
             >
               {entry.isFixed ? "Cố định" : "Linh hoạt"}
@@ -224,15 +225,15 @@ function EntryCard({
             </a>
           )}
           {entry.item?.note && <p className="mt-1 text-sm text-muted">{entry.item.note}</p>}
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <div className="mt-1 -mb-2 flex flex-wrap gap-x-5 text-sm">
             {entry.place && (
-              <a href={directionsUrl(entry.place)} target="_blank" rel="noreferrer" className="font-medium text-accent">
+              <a href={directionsUrl(entry.place)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent">
                 Chỉ đường
               </a>
             )}
             {entry.item && (
               <>
-                <button type="button" onClick={() => onEdit(entry.item!)} className="font-medium text-muted">
+                <button type="button" onClick={() => onEdit(entry.item!)} className="inline-flex min-h-11 items-center font-semibold text-accent">
                   Sửa
                 </button>
                 <button
@@ -240,14 +241,14 @@ function EntryCard({
                   onClick={() => {
                     if (confirm(`Xoá "${entry.title}"?`)) removeItineraryItem(trip.id, entry.item!.id);
                   }}
-                  className="font-medium text-danger"
+                  className="inline-flex min-h-11 items-center font-medium text-danger"
                 >
                   Xoá
                 </button>
               </>
             )}
             {entry.source === "transport" && (
-              <span className="text-xs text-muted">Sửa ở tab Chuyến đi</span>
+              <span className="inline-flex min-h-11 items-center text-xs text-muted">Sửa ở tab Chuyến đi</span>
             )}
           </div>
           </div>
@@ -264,7 +265,7 @@ function GapCard({ gap, onPlan }: { gap: Gap; onPlan: () => void }) {
       <button
         type="button"
         onClick={onPlan}
-        className="flex-1 rounded-[18px] border border-dashed border-warn/60 bg-warn-soft/80 p-3 text-left"
+        className="flex-1 rounded-[20px] border border-dashed border-warn/60 bg-warn-soft/80 p-3 text-left"
       >
         <p className="text-sm font-semibold text-warn">Trống {formatDuration(gap.minutes)}</p>
         <p className="text-xs text-muted">
@@ -284,6 +285,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked && days.includes(picked) ? picked : days.includes(today) ? today : days[0];
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const entries = dayEntries(trip, day);
   const gaps = findGaps(entries, day);
@@ -312,7 +314,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
 
   return (
     <div className="space-y-4">
-      <div className="glass flex gap-2 overflow-x-auto rounded-[20px] p-1.5">
+      <div className="glass-nav flex gap-2 overflow-x-auto rounded-[20px] p-1.5">
         {days.map((d, i) => {
           const busy = dayEntries(trip, d).length;
           return (
@@ -325,12 +327,12 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
               }}
               aria-pressed={d === day}
               className={`min-w-[92px] flex-1 shrink-0 rounded-[15px] px-3 py-2 text-center ${
-                d === day ? "btn-brand" : "text-muted"
+                d === day ? "bg-brand text-on-brand" : "text-muted"
               }`}
             >
               <span className="block text-xs opacity-80">Ngày {i + 1}</span>
               <span className="block text-[15px] font-bold">{formatDate(d)}</span>
-              <span className="block text-[11px] opacity-80">{busy ? `${busy} mục` : "trống"}</span>
+              <span className="block text-xs opacity-80">{busy ? `${busy} mục` : "trống"}</span>
             </button>
           );
         })}
@@ -371,15 +373,26 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
         })}
       </ul>
 
-      {!draft && (
-        <button
-          type="button"
-          onClick={addNew}
-          className="btn-brand flex h-[50px] w-full items-center justify-center gap-2 rounded-[18px] font-bold"
-        >
-          <PlusIcon size={18} />
-          Thêm hoạt động
-        </button>
+      {importing && <ItineraryImport trip={trip} onClose={() => setImporting(false)} />}
+
+      {!draft && !importing && (
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={addNew}
+            className="btn-brand flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold"
+          >
+            <PlusIcon size={18} />
+            Thêm hoạt động
+          </button>
+          <button
+            type="button"
+            onClick={() => setImporting(true)}
+            className="min-h-11 w-full text-sm font-semibold text-accent"
+          >
+            Nhập nhiều hoạt động từ Excel / CSV
+          </button>
+        </div>
       )}
     </div>
   );

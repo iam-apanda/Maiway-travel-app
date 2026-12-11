@@ -13,11 +13,46 @@ export const TRAVEL_TYPE_LABEL: Record<TravelType, string> = {
 
 export const TAG_LABEL: Record<TripTag, string> = {
   beach: "Đi biển",
-  cold: "Nơi lạnh",
+  island: "Đảo",
   mountain: "Leo núi / trekking",
+  city: "Đô thị",
+  cold: "Nơi lạnh",
+  hot: "Nơi nóng",
+  domestic: "Trong nước",
   abroad: "Nước ngoài",
   kids: "Có trẻ nhỏ",
+  elderly: "Có người cao tuổi",
+  disability: "Có người khuyết tật",
 };
+
+/** Kinds that cannot both be true; picking one drops the other. */
+const EXCLUSIVE_TAGS: Partial<Record<TripTag, TripTag>> = {
+  domestic: "abroad",
+  abroad: "domestic",
+  cold: "hot",
+  hot: "cold",
+};
+
+/** A trip has at most this many kinds, so the packing list stays focused. */
+export const MAX_TRIP_TAGS = 3;
+
+/**
+ * Adds or removes a kind. Up to MAX_TRIP_TAGS can be picked together; picking
+ * the opposite of a chosen kind replaces it. Returns the list unchanged when full.
+ */
+export function toggleTripTag(tags: TripTag[], tag: TripTag): TripTag[] {
+  if (tags.includes(tag)) return tags.filter((t) => t !== tag);
+  const opposite = EXCLUSIVE_TAGS[tag];
+  const rest = tags.filter((t) => t !== opposite);
+  return rest.length >= MAX_TRIP_TAGS ? tags : [...rest, tag];
+}
+
+/** True when the kind cannot be added because the trip already has the maximum. */
+export function tripTagBlocked(tags: TripTag[], tag: TripTag): boolean {
+  if (tags.includes(tag)) return false;
+  const opposite = EXCLUSIVE_TAGS[tag];
+  return tags.filter((t) => t !== opposite).length >= MAX_TRIP_TAGS;
+}
 
 export const MODE_LABEL: Record<TransportMode, string> = {
   flight: "Máy bay",
@@ -117,6 +152,39 @@ export const TAG_PACKING: Record<TripTag, PackingTemplate> = {
     clothes: ["Quần áo dự phòng cho bé"],
     medicine: ["Thuốc hạ sốt trẻ em", "Nhiệt kế"],
     other: ["Tã / bỉm", "Sữa, bình sữa", "Đồ ăn vặt cho bé", "Đồ chơi nhỏ"],
+  },
+  island: {
+    clothes: ["Đồ bơi", "Dép tông", "Kính râm"],
+    toiletries: ["Kem chống nắng SPF50+"],
+    electronics: ["Túi chống nước cho điện thoại", "Sạc dự phòng dung lượng lớn"],
+    medicine: ["Thuốc say sóng"],
+    other: ["Tiền mặt (đảo ít cây ATM)", "Áo phao / đồ lặn ngắm san hô (tuỳ chọn)"],
+  },
+  city: {
+    clothes: ["Một bộ đồ lịch sự đi ăn tối", "Giày đi bộ êm"],
+    electronics: ["Sạc dự phòng"],
+    other: ["Túi đeo chéo chống trộm", "Ứng dụng gọi xe, bản đồ offline"],
+  },
+  hot: {
+    clothes: ["Quần áo mỏng, thoáng", "Mũ rộng vành", "Kính râm"],
+    toiletries: ["Kem chống nắng SPF50+", "Khăn ướt"],
+    medicine: ["Oresol / nước bù điện giải"],
+    other: ["Quạt cầm tay mini", "Bình giữ nhiệt nước mát"],
+  },
+  domestic: {
+    docs: ["CCCD / căn cước", "Thẻ BHYT"],
+  },
+  elderly: {
+    docs: ["Sổ khám bệnh, đơn thuốc gần nhất", "Số điện thoại bác sĩ quen"],
+    clothes: ["Giày đế chống trượt", "Áo khoác mỏng dự phòng"],
+    medicine: ["Thuốc huyết áp / tiểu đường đủ ngày (+2 ngày dự phòng)", "Máy đo huyết áp mini", "Dầu gió, cao xoa bóp"],
+    other: ["Gậy chống / ghế gấp nhỏ", "Đặt phòng tầng thấp, gần thang máy"],
+  },
+  disability: {
+    docs: ["Giấy xác nhận khuyết tật (để được hỗ trợ, ưu tiên)", "Báo trước hãng bay / nhà xe về hỗ trợ xe lăn"],
+    medicine: ["Thuốc và dụng cụ y tế cá nhân đủ ngày"],
+    electronics: ["Sạc / pin dự phòng cho thiết bị hỗ trợ"],
+    other: ["Xe lăn gấp gọn / dụng cụ hỗ trợ đi lại", "Kiểm tra lối đi, phòng tắm tiếp cận được ở nơi ở"],
   },
 };
 

@@ -10,8 +10,10 @@
  */
 import { useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { buildGeneralTasks, buildPacking, buildTransportTasks, newId } from "./generate";
+import { buildGeneralTasks, buildPacking, buildTagPacking, buildTransportTasks, newId } from "./generate";
 import type {
+  Expense,
+  ExpenseCategory,
   ItineraryItem,
   Member,
   PackingCategory,
@@ -26,12 +28,17 @@ import type {
 
 const supabase = createClient();
 
+/** The trip owner's own member row, created with every trip. */
+export const SELF_NAME = "Mình";
+
 /* ---------- cache ---------- */
 
 const listeners = new Set<() => void>();
 let cache: Trip[] | null = null;
 let loading = false;
 let syncError: string | null = null;
+/** False while supabase/003_expenses.sql has not been run, so the Chi phí tab can say so. */
+let expensesReady = true;
 
 function emit() {
   listeners.forEach((l) => l());
@@ -70,6 +77,8 @@ interface TripRow {
   end_date: string;
   travel_type: TravelType;
   tags: TripTag[];
+  /** Missing until supabase/003_expenses.sql has been run */
+  budget?: number | null;
   created_at: string;
   trip_members: { id: string; name: string }[];
   transports: {
@@ -100,7 +109,47 @@ interface TripRow {
   }[];
 }
 
-function fromRow(r: TripRow): Trip {
+interface ExpenseRow {
+  id: string;
+  trip_id: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  paid_by: string | null;
+  split_among: string[];
+  spent_on: string;
+  /** Missing until supabase/004_expense_date_range.sql has been run */
+  spent_until?: string | null;
+  created_at: string;
+}
+
+const fromExpenseRow = (e: ExpenseRow): Expense => ({
+  id: e.id,
+  title: e.title,
+  category: e.category,
+  amount: Number(e.amount),
+  paidBy: e.paid_by ?? undefined,
+  splitAmong: e.split_among,
+  spentOn: e.spent_on,
+  spentUntil: e.spent_until ?? undefined,
+  createdAt: e.created_at,
+});
+
+const expenseRow = (tripId: string, e: Expense) => ({
+  id: e.id,
+  trip_id: tripId,
+  title: e.title,
+  category: e.category,
+  amount: e.amount,
+  paid_by: e.paidBy ?? null,
+  split_among: e.splitAmong,
+  spent_on: e.spentOn,
+  // Sent only when set, so single-day expenses still save before 004_expense_date_range.sql is run.
+  ...(e.spentUntil ? { spent_until: e.spentUntil } : {}),
+  created_at: e.createdAt,
+});
+
+function fromRow(r: TripRow, expenses: Expense[]): Trip {
   return {
     id: r.id,
     name: r.name,
@@ -109,8 +158,13 @@ function fromRow(r: TripRow): Trip {
     endDate: r.end_date,
     travelType: r.travel_type,
     tags: r.tags,
+    budget: r.budget == null ? undefined : Number(r.budget),
+    expenses,
     createdAt: r.created_at,
-    members: r.trip_members.map((m) => ({ id: m.id, name: m.name })),
+    // trip_members has no order column; keep "Mình" first so it stays the default payer.
+    members: r.trip_members
+      .map((m) => ({ id: m.id, name: m.name }))
+      .sort((a, b) => Number(b.name === SELF_NAME) - Number(a.name === SELF_NAME)),
     transports: r.transports.map((t) => ({
       id: t.id,
       mode: t.mode,
@@ -176,17 +230,26 @@ const taskRow = (tripId: string, t: Task) => ({
 
 async function load() {
   loading = true;
-  const { data, error } = await supabase
-    .from("trips")
-    .select("*, trip_members(*), transports(*), packing_items(*), tasks(*), itinerary_items(*)")
-    .order("start_date");
+  // Expenses are fetched on their own so trips still load before 003_expenses.sql is run.
+  const [{ data, error }, spent] = await Promise.all([
+    supabase
+      .from("trips")
+      .select("*, trip_members(*), transports(*), packing_items(*), tasks(*), itinerary_items(*)")
+      .order("start_date"),
+    supabase.from("expenses").select("*").order("created_at"),
+  ]);
   loading = false;
   if (error) {
     syncError = `Không tải được dữ liệu: ${error.message}`;
     setCache(cache ?? []);
     return;
   }
-  setCache((data as TripRow[]).map(fromRow));
+  expensesReady = !spent.error;
+  const byTrip = new Map<string, Expense[]>();
+  for (const row of (spent.data ?? []) as ExpenseRow[]) {
+    byTrip.set(row.trip_id, [...(byTrip.get(row.trip_id) ?? []), fromExpenseRow(row)]);
+  }
+  setCache((data as TripRow[]).map((r) => fromRow(r, byTrip.get(r.id) ?? [])));
 }
 
 /** Runs the database writes; on failure, shows an error and reloads the real state. */
@@ -220,6 +283,11 @@ export function useTrip(id: string): Trip | null | undefined {
   return trips.find((t) => t.id === id) ?? null;
 }
 
+/** False until the expenses table exists in Supabase (supabase/003_expenses.sql). */
+export function useExpensesReady(): boolean {
+  return useSyncExternalStore(listen, () => expensesReady, () => true);
+}
+
 export function useSyncError(): [string | null, () => void] {
   const message = useSyncExternalStore(listen, () => syncError, () => null);
   return [
@@ -246,6 +314,8 @@ export interface NewTripInput {
   tags: TripTag[];
   memberNames: string[];
   transports: Omit<Transport, "id">[];
+  /** Packing list to start with (from a saved personal list); built from the kinds when unset */
+  packing?: PackingItem[];
 }
 
 export function createTrip(input: NewTripInput): string {
@@ -261,12 +331,13 @@ export function createTrip(input: NewTripInput): string {
     tags: input.tags,
     members: input.memberNames.map((name) => ({ id: newId(), name })),
     transports,
-    packing: buildPacking(input.tags),
+    packing: input.packing ?? buildPacking(input.tags),
     tasks: [
       ...buildGeneralTasks(input.startDate),
       ...transports.flatMap((t) => buildTransportTasks(t, abroad)),
     ],
     itinerary: [],
+    expenses: [],
     createdAt: new Date().toISOString(),
   };
   setCache([...(cache ?? []), trip]);
@@ -313,6 +384,74 @@ export function addTransport(tripId: string, input: Omit<Transport, "id">) {
   void persist(async () => {
     const leg = await supabase.from("transports").insert(transportRow(tripId, transport));
     if (leg.error) return [leg];
+    return [await supabase.from("tasks").insert(tasks.map((t) => taskRow(tripId, t)))];
+  });
+}
+
+
+export interface TripDetailsInput {
+  name: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  travelType: TravelType;
+  tags: TripTag[];
+}
+
+/**
+ * Edits the trip's name, destination, dates, who it is with and its kinds.
+ * Kinds added here also add their packing items.
+ */
+export function updateTrip(tripId: string, input: TripDetailsInput) {
+  const trip = cache?.find((t) => t.id === tripId);
+  if (!trip) return;
+  const added = input.tags.filter((t) => !trip.tags.includes(t));
+  const packing = buildTagPacking(added, trip.packing);
+  patchTrip(tripId, (t) => ({ ...t, ...input, packing: [...t.packing, ...packing] }));
+  void persist(async () => [
+    ...(packing.length
+      ? [await supabase.from("packing_items").insert(packing.map((p) => packingRow(tripId, p)))]
+      : []),
+    await supabase
+      .from("trips")
+      .update({
+        name: input.name,
+        destination: input.destination,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        travel_type: input.travelType,
+        tags: input.tags,
+      })
+      .eq("id", tripId),
+  ]);
+}
+
+/**
+ * Edits a leg and rebuilds its reminders for the new time and route,
+ * keeping the ones already ticked off as done.
+ */
+export function updateTransport(tripId: string, transportId: string, input: Omit<Transport, "id">) {
+  const trip = cache?.find((t) => t.id === tripId);
+  if (!trip) return;
+  const transport: Transport = { ...input, id: transportId };
+  const old = trip.tasks.filter((x) => x.transportId === transportId);
+  const tasks = buildTransportTasks(transport, trip.tags.includes("abroad")).map((t, i) => ({
+    ...t,
+    done: old[i]?.done ?? false,
+  }));
+  patchTrip(tripId, (t) => ({
+    ...t,
+    transports: t.transports.map((x) => (x.id === transportId ? transport : x)),
+    tasks: [...t.tasks.filter((x) => x.transportId !== transportId), ...tasks],
+  }));
+  void persist(async () => {
+    const leg = await supabase
+      .from("transports")
+      .update({ mode: input.mode, from_place: input.from, to_place: input.to, depart_at: input.departAt, note: input.note ?? null })
+      .eq("id", transportId);
+    if (leg.error) return [leg];
+    const cleared = await supabase.from("tasks").delete().eq("transport_id", transportId);
+    if (cleared.error) return [cleared];
     return [await supabase.from("tasks").insert(tasks.map((t) => taskRow(tripId, t)))];
   });
 }
@@ -372,6 +511,24 @@ export function addItineraryItem(tripId: string, input: ItineraryInput) {
   ]);
 }
 
+/** Adds many items in one insert (all or nothing); returns their ids so the import can be undone. */
+export function addItineraryItems(tripId: string, inputs: ItineraryInput[]): string[] {
+  if (inputs.length === 0) return [];
+  const items: ItineraryItem[] = inputs.map((input) => ({ id: newId(), ...input }));
+  patchTrip(tripId, (t) => ({ ...t, itinerary: [...t.itinerary, ...items] }));
+  void persist(async () => [
+    await supabase.from("itinerary_items").insert(items.map((i) => itineraryRow(tripId, i))),
+  ]);
+  return items.map((i) => i.id);
+}
+
+export function removeItineraryItems(tripId: string, itemIds: string[]) {
+  if (itemIds.length === 0) return;
+  const ids = new Set(itemIds);
+  patchTrip(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((x) => !ids.has(x.id)) }));
+  void persist(async () => [await supabase.from("itinerary_items").delete().in("id", itemIds)]);
+}
+
 export function updateItineraryItem(tripId: string, itemId: string, input: ItineraryInput) {
   const item: ItineraryItem = { id: itemId, ...input };
   patchTrip(tripId, (t) => ({
@@ -399,4 +556,71 @@ export function removeItineraryItem(tripId: string, itemId: string) {
 export function removePackingItem(tripId: string, itemId: string) {
   patchTrip(tripId, (t) => ({ ...t, packing: t.packing.filter((x) => x.id !== itemId) }));
   void persist(async () => [await supabase.from("packing_items").delete().eq("id", itemId)]);
+}
+
+/* ---------- who is travelling ---------- */
+
+export function setTravelType(tripId: string, travelType: TravelType) {
+  patchTrip(tripId, (t) => ({ ...t, travelType }));
+  void persist(async () => [
+    await supabase.from("trips").update({ travel_type: travelType }).eq("id", tripId),
+  ]);
+}
+
+export function addMember(tripId: string, name: string) {
+  const member: Member = { id: newId(), name };
+  patchTrip(tripId, (t) => ({ ...t, members: [...t.members, member] }));
+  void persist(async () => [await supabase.from("trip_members").insert(memberRow(tripId, member))]);
+}
+
+/** Callers must make sure none of these members is used by an expense (see memberInUse). */
+export function removeMembers(tripId: string, memberIds: string[]) {
+  if (memberIds.length === 0) return;
+  patchTrip(tripId, (t) => ({ ...t, members: t.members.filter((m) => !memberIds.includes(m.id)) }));
+  void persist(async () => [await supabase.from("trip_members").delete().in("id", memberIds)]);
+}
+
+/* ---------- budget and expenses ---------- */
+
+export function setBudget(tripId: string, budget: number | undefined) {
+  patchTrip(tripId, (t) => ({ ...t, budget }));
+  void persist(async () => [
+    await supabase.from("trips").update({ budget: budget ?? null }).eq("id", tripId),
+  ]);
+}
+
+export type ExpenseInput = Omit<Expense, "id" | "createdAt">;
+
+export function addExpenses(tripId: string, inputs: ExpenseInput[]) {
+  if (inputs.length === 0) return;
+  const createdAt = new Date().toISOString();
+  const items: Expense[] = inputs.map((input) => ({ id: newId(), createdAt, ...input }));
+  patchTrip(tripId, (t) => ({ ...t, expenses: [...t.expenses, ...items] }));
+  void persist(async () => [
+    await supabase.from("expenses").insert(items.map((e) => expenseRow(tripId, e))),
+  ]);
+}
+
+export function updateExpense(tripId: string, expenseId: string, input: ExpenseInput) {
+  const before = cache?.find((t) => t.id === tripId)?.expenses.find((x) => x.id === expenseId);
+  patchTrip(tripId, (t) => ({
+    ...t,
+    expenses: t.expenses.map((x) => (x.id === expenseId ? { ...x, ...input } : x)),
+  }));
+  const changes = {
+    title: input.title,
+    category: input.category,
+    amount: input.amount,
+    paid_by: input.paidBy ?? null,
+    split_among: input.splitAmong,
+    spent_on: input.spentOn,
+    // Touch the column only when a range is set or cleared (see expenseRow).
+    ...(input.spentUntil || before?.spentUntil ? { spent_until: input.spentUntil ?? null } : {}),
+  };
+  void persist(async () => [await supabase.from("expenses").update(changes).eq("id", expenseId)]);
+}
+
+export function removeExpense(tripId: string, expenseId: string) {
+  patchTrip(tripId, (t) => ({ ...t, expenses: t.expenses.filter((x) => x.id !== expenseId) }));
+  void persist(async () => [await supabase.from("expenses").delete().eq("id", expenseId)]);
 }
