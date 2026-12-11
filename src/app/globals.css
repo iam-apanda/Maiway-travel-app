@@ -52,6 +52,9 @@
   --card-shadow: 0 8px 32px rgba(22, 90, 100, 0.08);
   /* Photo ground when there is no photo: Open Sky → Ocean Aqua → Deep Ocean. */
   --ocean-gradient: linear-gradient(170deg, #91d5f0 0%, #35c6c8 55%, #167d91 100%);
+  /* The same colours turned over, deep at the top: white text and outline buttons sit on the
+     dark third (4.8:1 or better), the light glass-1 panel on the light end. */
+  --ocean-gradient-deep: linear-gradient(170deg, #0f6b7d 0%, #167d91 35%, #35c6c8 75%, #91d5f0 100%);
   /* Travel Wallet ground: sky light top-left, sunshine bottom-right, over aqua. */
   --wallet-gradient:
     radial-gradient(70% 90% at 0% 0%, #91d5f0 0%, rgba(145, 213, 240, 0) 70%),
@@ -150,6 +153,11 @@
 /* Ocean gradient ground (Home header, destination covers). */
 @utility bg-ocean-gradient {
   background: var(--ocean-gradient);
+}
+
+/* Deep-top ocean gradient (trip card on the desktop overview). */
+@utility bg-ocean-deep {
+  background: var(--ocean-gradient-deep);
 }
 
 /* Travel Wallet ground: holds a glass-1 panel with Deep Ink text. */

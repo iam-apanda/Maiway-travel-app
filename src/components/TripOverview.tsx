@@ -107,28 +107,28 @@ export function TripOverview({
 
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="flex flex-wrap items-stretch gap-5">
-          {/* Editorial card: ocean gradient (the photo ground), level-2 glass controls on it,
-              and the trip name on a level-1 glass panel in Deep Ink so it stays easy to read. */}
-          <section className="bg-ocean-gradient flex min-h-[250px] flex-[2_1_420px] flex-col justify-between gap-6 rounded-3xl p-3.5 shadow-[0_8px_32px_rgba(22,90,100,0.12)]">
+          {/* Editorial card: ocean gradient deep at the top, so the status and the outline buttons
+              read in white; the trip name sits on a level-1 glass panel in Deep Ink at the light end. */}
+          <section className="bg-ocean-deep flex min-h-[250px] flex-[2_1_420px] flex-col justify-between gap-6 rounded-3xl p-3.5 shadow-[0_8px_32px_rgba(22,90,100,0.12)]">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1.5 pt-1 text-white">
-              <span className="glass-2 rounded-lg px-2.5 py-1 text-xs font-semibold">{status}</span>
+              <span className="rounded-lg bg-black/15 px-2.5 py-1 text-xs font-semibold">{status}</span>
               <div className="flex flex-wrap gap-2">
                 <Link
                   href={`/trips/${trip.id}?tab=info&edit=1`}
-                  className="glass-2 flex h-11 items-center gap-1.5 rounded-[14px] px-3.5 text-sm font-semibold"
+                  className="flex h-11 items-center border border-white/60 transition hover:bg-white/15 focus-visible:outline-white gap-1.5 rounded-[14px] px-3.5 text-sm font-semibold"
                 >
                   <PencilIcon size={16} />
                   Sửa chuyến đi
                 </Link>
                 <Link
                   href={`/trips/${trip.id}?tab=money`}
-                  className="glass-2 flex h-11 items-center rounded-[14px] px-3.5 text-sm font-semibold"
+                  className="flex h-11 items-center border border-white/60 transition hover:bg-white/15 focus-visible:outline-white rounded-[14px] px-3.5 text-sm font-semibold"
                 >
                   Thêm khoản chi
                 </Link>
                 <Link
                   href={`/trips/${trip.id}?tab=plan`}
-                  className="flex h-11 items-center rounded-[14px] bg-white px-3.5 text-sm font-bold text-fg"
+                  className="flex h-11 items-center rounded-[14px] bg-white px-3.5 text-sm font-bold text-fg transition hover:bg-white/90 focus-visible:outline-white"
                 >
                   + Thêm hoạt động
                 </Link>
