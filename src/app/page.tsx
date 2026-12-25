@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import {
   CalendarIcon,
@@ -11,7 +10,6 @@ import {
   WalletIcon,
 } from "@/components/icons";
 import { DestinationIcon } from "@/components/DestinationIcon";
-import { PhoneLoginButton } from "@/components/PhoneLoginButton";
 import { TripOverview } from "@/components/TripOverview";
 import { NotificationsButton, SearchField, SearchResults } from "@/components/HomeHeaderTools";
 import { Logo } from "@/components/Logo";
@@ -20,11 +18,10 @@ import { formatVndShort, totalSpent } from "@/lib/money";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { DESTINATION_SHORT, destinationType } from "@/lib/destination";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
-import { resetStore, useTrips } from "@/lib/store";
+import { useTrips } from "@/lib/store";
 import { TRAVEL_TYPE_LABEL } from "@/lib/templates";
 import type { Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
-import { createClient } from "@/utils/supabase/client";
 
 const DAY = 86_400_000;
 const shortRange = formatShortRange;
@@ -194,24 +191,11 @@ function BottomNav({ focus }: { focus?: Trip }) {
   );
 }
 
-const supabase = createClient();
-
-function SignOutButton({ className = "mt-10 w-full py-2" }: { className?: string }) {
-  const router = useRouter();
+function SettingsLink({ className = "" }: { className?: string }) {
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        // "local": sign out this device only; the default ("global") ends every device's session.
-        await supabase.auth.signOut({ scope: "local" });
-        resetStore();
-        router.replace("/login");
-        router.refresh();
-      }}
-      className={`text-sm text-muted underline ${className}`}
-    >
-      Đăng xuất
-    </button>
+    <Link href="/settings" className={`flex min-h-11 items-center justify-center text-sm text-muted underline ${className}`}>
+      Cài đặt
+    </Link>
   );
 }
 
@@ -260,8 +244,7 @@ export default function Home() {
                 >
                   + Chuyến đi mới
                 </Link>
-                <PhoneLoginButton className="py-2" />
-                <SignOutButton className="py-2" />
+                <SettingsLink />
               </div>
             }
           >
@@ -357,10 +340,7 @@ export default function Home() {
             )}
           </div>
         )}
-        <div className="mt-10 flex flex-col">
-          <PhoneLoginButton />
-          <SignOutButton className="w-full py-2" />
-        </div>
+        <SettingsLink className="mt-10" />
       </div>
       <div className={focus ? "lg:hidden" : undefined}>
         <BottomNav focus={focus} />

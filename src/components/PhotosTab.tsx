@@ -153,7 +153,7 @@ function Journal({ trip }: { trip: Trip }) {
               <li key={f}>{f}</li>
             ))}
           </ul>
-          <button type="button" onClick={() => setUpload(null)} className="mt-1 min-h-9 font-semibold underline">
+          <button type="button" onClick={() => setUpload(null)} className="mt-1 min-h-11 font-semibold underline">
             Đã hiểu
           </button>
         </div>

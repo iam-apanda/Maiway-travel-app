@@ -104,7 +104,7 @@ export function ItineraryImport({ trip, onClose }: { trip: Trip; onClose: () => 
               Cột cần có: <b>Ngày</b>, <b>Bắt đầu</b>, <b>Hoạt động</b>. Thêm được: Kết thúc, Địa điểm, Cố định (ghi
               &quot;x&quot;), Ghi chú. Ngày ghi theo ngày/tháng/năm hoặc &quot;Ngày 2&quot;.
             </p>
-            <button type="button" onClick={downloadTemplate} className="mt-1 min-h-9 font-semibold text-accent">
+            <button type="button" onClick={downloadTemplate} className="mt-1 min-h-11 font-semibold text-accent">
               Tải file mẫu (.csv)
             </button>
           </div>

@@ -5,6 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Maiway – Lịch trình & chi phí chuyến đi",
     short_name: "Maiway",
     description: "Lên kế hoạch, nhắc việc, chia chi phí và ghi lại chuyến đi",
+    id: "/",
     start_url: "/",
     display: "standalone",
     background_color: "#f4faf9",

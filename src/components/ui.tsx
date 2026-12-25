@@ -19,7 +19,7 @@ export function Chip({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={selected}
-      className={`rounded-full border px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-40 ${
+      className={`relative rounded-full border px-3.5 py-2 before:absolute before:-inset-1 before:content-[''] text-sm font-medium transition-colors disabled:opacity-40 ${
         selected
           ? "border-brand bg-brand/15 font-semibold text-accent"
           : "border-line bg-card text-muted"
@@ -121,7 +121,7 @@ export function Check({
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
-      className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
+      className={`relative mt-0.5 flex size-6 shrink-0 before:absolute before:-inset-3 before:content-[''] items-center justify-center rounded-lg border-2 transition-colors ${
         checked ? "border-brand bg-brand text-on-brand" : "border-line bg-card"
       }`}
     >

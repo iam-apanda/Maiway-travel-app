@@ -271,7 +271,7 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
               <button
                 type="button"
                 onClick={() => pick(split.length === trip.members.length ? [] : trip.members.map((m) => m.id))}
-                className="min-h-9 px-1 text-sm font-semibold text-accent"
+                className="min-h-11 px-1 text-sm font-semibold text-accent"
               >
                 {split.length === trip.members.length ? "Bỏ chọn hết" : "Cả nhóm"}
               </button>

@@ -63,14 +63,18 @@ async function signThumbs(photos: Photo[]): Promise<Photo[]> {
   return photos.map((p) => ({ ...p, thumbUrl: byPath.get(p.thumbPath) ?? undefined }));
 }
 
+/** True when a Storage call got no answer or a busy server, rather than a refusal. */
+const unreachable = (error: { status?: number }) => !error.status || error.status === 429 || error.status >= 500;
+
 /** The trip's photos, oldest first, each with a signed preview link. */
 export async function listPhotos(tripId: string): Promise<Photo[]> {
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from("trip_photos")
     .select("id, taken_at, width, height, bytes, uploaded_by, storage_path, thumb_path")
     .eq("trip_id", tripId)
     .order("taken_at", { ascending: true, nullsFirst: false })
     .order("uploaded_at", { ascending: true });
+  if (error && status === 0) throw new Error("đang mất mạng. Ảnh sẽ hiện khi có kết nối.");
   if (error) throw notSetUp(error.message) ? new PhotosNotSetUp(error.message) : new Error(error.message);
   return signThumbs((data as PhotoRow[]).map(fromRow));
 }
@@ -129,14 +133,17 @@ export async function deletePhoto(photo: Photo): Promise<void> {
 /**
  * Removes every photo file of a trip. Called before deleting the trip: the database
  * removes the rows by itself ("on delete cascade"), but Storage files must go through the API.
+ * Returns false when the server could not be reached, so the caller can try again later.
  */
-export async function removeTripPhotoFiles(tripId: string): Promise<void> {
+export async function removeTripPhotoFiles(tripId: string): Promise<boolean> {
   const bucket = supabase.storage.from(BUCKET);
   for (;;) {
     const { data, error } = await bucket.list(tripId, { limit: 1000 });
-    if (error || !data || data.length === 0) return;
+    if (error) return !unreachable(error);
+    if (!data || data.length === 0) return true;
     const { data: removed, error: removeError } = await bucket.remove(data.map((f) => `${tripId}/${f.name}`));
+    if (removeError) return !unreachable(removeError);
     // Stop if nothing went away (e.g. a policy refused it silently), or this would loop forever.
-    if (removeError || !removed || removed.length === 0) return;
+    if (!removed || removed.length === 0) return true;
   }
 }

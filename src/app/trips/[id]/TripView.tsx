@@ -59,8 +59,18 @@ function useScrolledAway(el: Element | null): boolean {
   return away;
 }
 
+/**
+ * The trip in the address. Without a connection every trip opens from the saved page
+ * /trips/offline, which has no id of its own, so it is read from the address bar.
+ */
+function useTripId(): string {
+  const { id } = useParams<{ id?: string }>();
+  if (id) return id;
+  return typeof window === "undefined" ? "" : (window.location.pathname.split("/")[2] ?? "");
+}
+
 export default function TripView() {
-  const { id } = useParams<{ id: string }>();
+  const id = useTripId();
   const trip = useTrip(id);
   const now = useNow();
   const params = useSearchParams();
@@ -223,7 +233,7 @@ function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
             </p>
           )}
           {task.details && task.details.length > 0 && (
-            <button type="button" onClick={() => setOpen(!open)} className="-mb-2 inline-flex min-h-9 items-center text-[13px] font-medium text-accent">
+            <button type="button" onClick={() => setOpen(!open)} className="-mb-2 inline-flex min-h-11 items-center text-[13px] font-medium text-accent">
               {open ? "Ẩn lưu ý" : `Xem ${task.details.length} lưu ý`}
             </button>
           )}

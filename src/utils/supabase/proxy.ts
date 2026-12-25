@@ -4,6 +4,9 @@ import { type NextRequest, NextResponse } from "next/server";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+/** Pages anyone may open signed out: the stores read them without an account. */
+const PUBLIC_PAGES = ["/privacy", "/terms"];
+
 /** Refreshes the Supabase auth session cookie on each request. */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -28,9 +31,9 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Everything except the login pages needs a signed-in user.
+  // Everything except the login and public pages needs a signed-in user.
   const path = request.nextUrl.pathname;
-  const isPublic = path.startsWith("/login") || path.startsWith("/auth");
+  const isPublic = path.startsWith("/login") || path.startsWith("/auth") || PUBLIC_PAGES.includes(path);
   const redirectTo = (pathname: string) => {
     const url = request.nextUrl.clone();
     url.pathname = pathname;

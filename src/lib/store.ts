@@ -3,15 +3,19 @@
 /**
  * Trip storage backed by Supabase.
  *
- * Trips are loaded once into an in-memory cache. Every action updates the
- * cache first, so the screen responds instantly, then writes to Supabase.
- * If a write fails, the cache is reloaded from Supabase and an error is shown.
+ * Trips are kept in an in-memory cache, with a copy on the device (src/data) so they
+ * open without a connection. Every action updates the cache first, so the screen responds
+ * instantly, then waits in the outbox until Supabase has it. If the server refuses a
+ * change, the cache is reloaded from Supabase and an error is shown.
  * Row Level Security (supabase/schema.sql) limits every query to the signed-in user.
  */
 import { useSyncExternalStore } from "react";
+import { clearLocalData, db, type Op } from "@/data/db";
+import { enqueue, flushOutbox, isTemporary, pendingCount, sendNow } from "@/data/outbox";
+import { watchNetwork } from "@/platform/network";
+import { saveOfflineShell } from "@/platform/offlineShell";
 import { createClient } from "@/utils/supabase/client";
 import { buildGeneralTasks, buildPacking, buildTagPacking, buildTransportTasks, newId } from "./generate";
-import { removeTripPhotoFiles } from "./photos";
 import type {
   Expense,
   ExpenseCategory,
@@ -37,6 +41,9 @@ export const SELF_NAME = "Mình";
 const listeners = new Set<() => void>();
 let cache: Trip[] | null = null;
 let loading = false;
+/** True once the on-device copy has been read; it must not be overwritten before that. */
+let started = false;
+let userId: string | undefined;
 let syncError: string | null = null;
 /** False while supabase/003_expenses.sql has not been run, so the Chi phí tab can say so. */
 let expensesReady = true;
@@ -47,6 +54,7 @@ function emit() {
 
 function setCache(trips: Trip[]) {
   cache = trips;
+  saveSnapshot();
   emit();
 }
 
@@ -61,7 +69,7 @@ function listen(listener: () => void) {
 /** Listen and load trips on first use. */
 function subscribe(listener: () => void) {
   const stop = listen(listener);
-  if (cache === null && !loading) void load();
+  if (!started && !loading) void start();
   return stop;
 }
 
@@ -227,48 +235,203 @@ const taskRow = (tripId: string, t: Task) => ({
   transport_id: t.transportId ?? null,
 });
 
-/* ---------- loading and error handling ---------- */
+/* ---------- on-device copy ---------- */
 
-async function load() {
+let snapshotQueued = false;
+
+/** Saves the cache on the device; several updates in a row are saved once. */
+function saveSnapshot() {
+  if (snapshotQueued || !started) return;
+  snapshotQueued = true;
+  queueMicrotask(() => {
+    snapshotQueued = false;
+    if (cache) db.snapshots.put({ key: "trips", userId, trips: cache }).catch(() => {});
+  });
+}
+
+/** Shows the saved trips straight away, then brings them up to date. */
+async function start() {
   loading = true;
+  const mine = epoch;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const signedIn = data.session?.user.id;
+    const saved = await db.snapshots.get("trips");
+    if (mine !== epoch) return;
+    if (saved?.userId && signedIn && saved.userId !== signedIn) await clearLocalData();
+    else if (saved) {
+      // A trip may have been created before this finished, e.g. when the app opens on /trips/new.
+      const created = cache ?? [];
+      cache = [...saved.trips.filter((t) => !created.some((c) => c.id === t.id)), ...created];
+      emit();
+    }
+    // Offline with an expired session there is no signed-in id: the saved copy tells whose trips these are.
+    userId = signedIn ?? saved?.userId;
+  } catch {
+    // No on-device storage (some private windows): work online only.
+  }
+  if (mine !== epoch) return;
+  loading = false;
+  started = true;
+  if (cache) saveSnapshot();
+  watch();
+  await sync();
+}
+
+/* ---------- loading and sending changes ---------- */
+
+export interface SyncState {
+  offline: boolean;
+  pending: number;
+}
+
+const IDLE: SyncState = { offline: false, pending: 0 };
+const RETRY_MS = 20_000;
+let syncState = IDLE;
+/** Goes up at every sign-in or sign-out, so answers meant for the previous account are ignored. */
+let epoch = 0;
+/** Goes up at every edit, so a slower read never overwrites a newer edit. */
+let edits = 0;
+let syncing: Promise<void> | null = null;
+let syncAgain = false;
+/** Set when the trips must be read again, not only sent */
+let readNeeded = false;
+let watching = false;
+
+function setSyncState(next: SyncState) {
+  if (next.offline === syncState.offline && next.pending === syncState.pending) return;
+  syncState = next;
+  emit();
+}
+
+function watch() {
+  if (watching) return;
+  watching = true;
+  const retry = () => {
+    if (syncState.offline || syncState.pending > 0) void sync();
+  };
+  watchNetwork(retry, () => setSyncState({ ...syncState, offline: true }));
+  setInterval(retry, RETRY_MS);
+}
+
+/**
+ * Sends waiting changes, then reads the trips again if asked to, after a refused change,
+ * or after being offline. A call made meanwhile runs once more afterwards.
+ */
+function sync(read = true): Promise<void> {
+  readNeeded ||= read;
+  if (syncing) {
+    syncAgain = true;
+    return syncing;
+  }
+  syncing = (async () => {
+    do {
+      syncAgain = false;
+      await syncOnce();
+    } while (syncAgain);
+  })().finally(() => {
+    syncing = null;
+  });
+  return syncing;
+}
+
+async function syncOnce() {
+  const mine = epoch;
+  const count = () => pendingCount().catch(() => 0);
+  const { done, refused } = await flushOutbox(userId).catch(() => ({ done: true, refused: null }));
+  if (mine !== epoch) return;
+  if (refused) syncError = `Chưa lưu được thay đổi: ${refused}`;
+  if (!done) return setSyncState({ offline: true, pending: await count() });
+  if (!readNeeded && !refused && !syncState.offline && cache) {
+    const pending = await count();
+    if (pending > 0) syncAgain = true; // edited while sending
+    return setSyncState({ offline: false, pending });
+  }
+  const before = edits;
+  const answer = await load();
+  if (mine !== epoch) return;
+  const pending = await count();
+  if (answer === "offline") return setSyncState({ offline: true, pending });
+  setSyncState({ offline: false, pending });
+  if (!answer) return;
+  if (edits !== before || pending > 0) {
+    syncAgain = true; // edited while reading: send that first, then read again
+    return;
+  }
+  readNeeded = false;
+  expensesReady = answer.expensesReady;
+  setCache(answer.trips);
+  void saveOfflineShell();
+}
+
+/** Reads all trips; "offline" when there was no answer, null when the server reported an error. */
+async function load(): Promise<{ trips: Trip[]; expensesReady: boolean } | "offline" | null> {
   // Expenses are fetched on their own so trips still load before 003_expenses.sql is run.
-  const [{ data, error }, spent] = await Promise.all([
+  const [{ data, error, status }, spent] = await Promise.all([
     supabase
       .from("trips")
       .select("*, trip_members(*), transports(*), packing_items(*), tasks(*), itinerary_items(*)")
       .order("start_date"),
     supabase.from("expenses").select("*").order("created_at"),
   ]);
-  loading = false;
+  // Never show trips without their expenses because only that half failed to arrive.
+  if ((error && isTemporary(status)) || (spent.error && isTemporary(spent.status))) return "offline";
   if (error) {
     syncError = `Không tải được dữ liệu: ${error.message}`;
-    setCache(cache ?? []);
-    return;
+    emit();
+    return null;
   }
-  expensesReady = !spent.error;
   const byTrip = new Map<string, Expense[]>();
   for (const row of (spent.data ?? []) as ExpenseRow[]) {
     byTrip.set(row.trip_id, [...(byTrip.get(row.trip_id) ?? []), fromExpenseRow(row)]);
   }
-  setCache((data as TripRow[]).map((r) => fromRow(r, byTrip.get(r.id) ?? [])));
+  return {
+    trips: (data as TripRow[]).map((r) => fromRow(r, byTrip.get(r.id) ?? [])),
+    expensesReady: !spent.error,
+  };
 }
 
-/** Runs the database writes; on failure, shows an error and reloads the real state. */
-async function persist(write: () => Promise<{ error: { message: string } | null }[]>) {
-  try {
-    const failed = (await write()).find((r) => r.error);
-    if (failed?.error) throw new Error(failed.error.message);
-  } catch (e) {
-    syncError = `Chưa lưu được thay đổi: ${(e as Error).message}`;
-    await load();
-  }
+const insert = (table: string, rows: object[]): Op => ({ kind: "insert", table, rows });
+const update = (table: string, id: string, values: object): Op => ({ kind: "update", table, id, values });
+const remove = (table: string, ids: string[], column = "id"): Op => ({ kind: "delete", table, column, ids });
+
+/** Stores the writes of one action on the device, then sends them as soon as there is a connection. */
+function persist(ops: Op[]) {
+  edits++;
+  const toSend = ops.filter((op) => op.kind !== "insert" || op.rows.length > 0);
+  enqueue(toSend).then(
+    () => sync(false),
+    async () => {
+      // This browser refuses on-device storage: send directly.
+      const failed = await sendNow(toSend);
+      if (failed) syncError = `Chưa lưu được thay đổi: ${failed}`;
+      await sync();
+    },
+  );
 }
 
-/** Forget cached trips, e.g. after signing out. */
+/** Forget the trips in memory, e.g. after signing in. The on-device copy is checked against the new account. */
 export function resetStore() {
+  epoch++;
   cache = null;
+  loading = false;
+  started = false;
+  userId = undefined;
   syncError = null;
+  syncState = IDLE;
   emit();
+}
+
+/** Changes not on the server yet, after one more try to send them. */
+export async function unsentChanges(): Promise<number> {
+  await sync(false);
+  return pendingCount().catch(() => 0);
+}
+
+/** Forget everything about this account on the device, after signing out or deleting the account. */
+export async function forgetAccount() {
+  resetStore();
+  await clearLocalData().catch(() => {});
 }
 
 /* ---------- hooks ---------- */
@@ -300,6 +463,11 @@ export function useSyncError(): [string | null, () => void] {
   ];
 }
 
+/** Whether the last request got no answer, and how many changes are waiting to be sent. */
+export function useSyncState(): SyncState {
+  return useSyncExternalStore(listen, () => syncState, () => IDLE);
+}
+
 /* ---------- actions ---------- */
 
 function patchTrip(id: string, change: (trip: Trip) => Trip) {
@@ -320,6 +488,7 @@ export interface NewTripInput {
 }
 
 export function createTrip(input: NewTripInput): string {
+  if (!started && !loading) void start(); // nothing on /trips/new has read the trips yet
   const abroad = input.tags.includes("abroad");
   const transports: Transport[] = input.transports.map((t) => ({ ...t, id: newId() }));
   const trip: Trip = {
@@ -343,26 +512,24 @@ export function createTrip(input: NewTripInput): string {
   };
   setCache([...(cache ?? []), trip]);
 
-  void persist(async () => {
-    const created = await supabase.from("trips").insert({
-      id: trip.id,
-      name: trip.name,
-      destination: trip.destination,
-      start_date: trip.startDate,
-      end_date: trip.endDate,
-      travel_type: trip.travelType,
-      tags: trip.tags,
-    });
-    if (created.error) return [created];
+  persist([
+    insert("trips", [
+      {
+        id: trip.id,
+        name: trip.name,
+        destination: trip.destination,
+        start_date: trip.startDate,
+        end_date: trip.endDate,
+        travel_type: trip.travelType,
+        tags: trip.tags,
+      },
+    ]),
+    insert("trip_members", trip.members.map((m) => memberRow(trip.id, m))),
+    insert("transports", trip.transports.map((t) => transportRow(trip.id, t))),
+    insert("packing_items", trip.packing.map((p) => packingRow(trip.id, p))),
     // Tasks point at transports, so transports must exist first.
-    const children = await Promise.all([
-      supabase.from("trip_members").insert(trip.members.map((m) => memberRow(trip.id, m))),
-      supabase.from("transports").insert(trip.transports.map((t) => transportRow(trip.id, t))),
-      supabase.from("packing_items").insert(trip.packing.map((p) => packingRow(trip.id, p))),
-    ]);
-    const tasks = await supabase.from("tasks").insert(trip.tasks.map((t) => taskRow(trip.id, t)));
-    return [...children, tasks];
-  });
+    insert("tasks", trip.tasks.map((t) => taskRow(trip.id, t))),
+  ]);
   return trip.id;
 }
 
@@ -370,10 +537,7 @@ export function deleteTrip(id: string) {
   setCache((cache ?? []).filter((t) => t.id !== id));
   // Members, transports, packing items, tasks and photo rows are removed by "on delete cascade";
   // photo files in Storage are not, so they go first.
-  void persist(async () => {
-    await removeTripPhotoFiles(id);
-    return [await supabase.from("trips").delete().eq("id", id)];
-  });
+  persist([{ kind: "delete-photos", tripId: id }, remove("trips", [id])]);
 }
 
 export function addTransport(tripId: string, input: Omit<Transport, "id">) {
@@ -386,11 +550,10 @@ export function addTransport(tripId: string, input: Omit<Transport, "id">) {
     transports: [...t.transports, transport],
     tasks: [...t.tasks, ...tasks],
   }));
-  void persist(async () => {
-    const leg = await supabase.from("transports").insert(transportRow(tripId, transport));
-    if (leg.error) return [leg];
-    return [await supabase.from("tasks").insert(tasks.map((t) => taskRow(tripId, t)))];
-  });
+  persist([
+    insert("transports", [transportRow(tripId, transport)]),
+    insert("tasks", tasks.map((t) => taskRow(tripId, t))),
+  ]);
 }
 
 
@@ -413,21 +576,16 @@ export function updateTrip(tripId: string, input: TripDetailsInput) {
   const added = input.tags.filter((t) => !trip.tags.includes(t));
   const packing = buildTagPacking(added, trip.packing);
   patchTrip(tripId, (t) => ({ ...t, ...input, packing: [...t.packing, ...packing] }));
-  void persist(async () => [
-    ...(packing.length
-      ? [await supabase.from("packing_items").insert(packing.map((p) => packingRow(tripId, p)))]
-      : []),
-    await supabase
-      .from("trips")
-      .update({
-        name: input.name,
-        destination: input.destination,
-        start_date: input.startDate,
-        end_date: input.endDate,
-        travel_type: input.travelType,
-        tags: input.tags,
-      })
-      .eq("id", tripId),
+  persist([
+    insert("packing_items", packing.map((p) => packingRow(tripId, p))),
+    update("trips", tripId, {
+      name: input.name,
+      destination: input.destination,
+      start_date: input.startDate,
+      end_date: input.endDate,
+      travel_type: input.travelType,
+      tags: input.tags,
+    }),
   ]);
 }
 
@@ -449,16 +607,17 @@ export function updateTransport(tripId: string, transportId: string, input: Omit
     transports: t.transports.map((x) => (x.id === transportId ? transport : x)),
     tasks: [...t.tasks.filter((x) => x.transportId !== transportId), ...tasks],
   }));
-  void persist(async () => {
-    const leg = await supabase
-      .from("transports")
-      .update({ mode: input.mode, from_place: input.from, to_place: input.to, depart_at: input.departAt, note: input.note ?? null })
-      .eq("id", transportId);
-    if (leg.error) return [leg];
-    const cleared = await supabase.from("tasks").delete().eq("transport_id", transportId);
-    if (cleared.error) return [cleared];
-    return [await supabase.from("tasks").insert(tasks.map((t) => taskRow(tripId, t)))];
-  });
+  persist([
+    update("transports", transportId, {
+      mode: input.mode,
+      from_place: input.from,
+      to_place: input.to,
+      depart_at: input.departAt,
+      note: input.note ?? null,
+    }),
+    remove("tasks", [transportId], "transport_id"),
+    insert("tasks", tasks.map((t) => taskRow(tripId, t))),
+  ]);
 }
 
 /** Removes the leg and the reminders generated for it (cascade in the database). */
@@ -468,13 +627,13 @@ export function removeTransport(tripId: string, transportId: string) {
     transports: t.transports.filter((x) => x.id !== transportId),
     tasks: t.tasks.filter((x) => x.transportId !== transportId),
   }));
-  void persist(async () => [await supabase.from("transports").delete().eq("id", transportId)]);
+  persist([remove("transports", [transportId])]);
 }
 
 export function addTask(tripId: string, input: { text: string; dueAt?: string }) {
   const task: Task = { id: newId(), text: input.text, dueAt: input.dueAt, done: false };
   patchTrip(tripId, (t) => ({ ...t, tasks: [...t.tasks, task] }));
-  void persist(async () => [await supabase.from("tasks").insert(taskRow(tripId, task))]);
+  persist([insert("tasks", [taskRow(tripId, task)])]);
 }
 
 export function setTaskDone(tripId: string, taskId: string, done: boolean) {
@@ -482,18 +641,18 @@ export function setTaskDone(tripId: string, taskId: string, done: boolean) {
     ...t,
     tasks: t.tasks.map((x) => (x.id === taskId ? { ...x, done } : x)),
   }));
-  void persist(async () => [await supabase.from("tasks").update({ done }).eq("id", taskId)]);
+  persist([update("tasks", taskId, { done })]);
 }
 
 export function removeTask(tripId: string, taskId: string) {
   patchTrip(tripId, (t) => ({ ...t, tasks: t.tasks.filter((x) => x.id !== taskId) }));
-  void persist(async () => [await supabase.from("tasks").delete().eq("id", taskId)]);
+  persist([remove("tasks", [taskId])]);
 }
 
 export function addPackingItem(tripId: string, input: { text: string; category: PackingCategory }) {
   const item: PackingItem = { id: newId(), ...input, done: false };
   patchTrip(tripId, (t) => ({ ...t, packing: [...t.packing, item] }));
-  void persist(async () => [await supabase.from("packing_items").insert(packingRow(tripId, item))]);
+  persist([insert("packing_items", [packingRow(tripId, item)])]);
 }
 
 export function setPackingDone(tripId: string, itemId: string, done: boolean) {
@@ -501,9 +660,7 @@ export function setPackingDone(tripId: string, itemId: string, done: boolean) {
     ...t,
     packing: t.packing.map((x) => (x.id === itemId ? { ...x, done } : x)),
   }));
-  void persist(async () => [
-    await supabase.from("packing_items").update({ done }).eq("id", itemId),
-  ]);
+  persist([update("packing_items", itemId, { done })]);
 }
 
 export type ItineraryInput = Omit<ItineraryItem, "id">;
@@ -511,9 +668,7 @@ export type ItineraryInput = Omit<ItineraryItem, "id">;
 export function addItineraryItem(tripId: string, input: ItineraryInput) {
   const item: ItineraryItem = { id: newId(), ...input };
   patchTrip(tripId, (t) => ({ ...t, itinerary: [...t.itinerary, item] }));
-  void persist(async () => [
-    await supabase.from("itinerary_items").insert(itineraryRow(tripId, item)),
-  ]);
+  persist([insert("itinerary_items", [itineraryRow(tripId, item)])]);
 }
 
 /** Adds many items in one insert (all or nothing); returns their ids so the import can be undone. */
@@ -521,9 +676,7 @@ export function addItineraryItems(tripId: string, inputs: ItineraryInput[]): str
   if (inputs.length === 0) return [];
   const items: ItineraryItem[] = inputs.map((input) => ({ id: newId(), ...input }));
   patchTrip(tripId, (t) => ({ ...t, itinerary: [...t.itinerary, ...items] }));
-  void persist(async () => [
-    await supabase.from("itinerary_items").insert(items.map((i) => itineraryRow(tripId, i))),
-  ]);
+  persist([insert("itinerary_items", items.map((i) => itineraryRow(tripId, i)))]);
   return items.map((i) => i.id);
 }
 
@@ -531,7 +684,7 @@ export function removeItineraryItems(tripId: string, itemIds: string[]) {
   if (itemIds.length === 0) return;
   const ids = new Set(itemIds);
   patchTrip(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((x) => !ids.has(x.id)) }));
-  void persist(async () => [await supabase.from("itinerary_items").delete().in("id", itemIds)]);
+  persist([remove("itinerary_items", itemIds)]);
 }
 
 export function updateItineraryItem(tripId: string, itemId: string, input: ItineraryInput) {
@@ -548,50 +701,44 @@ export function updateItineraryItem(tripId: string, itemId: string, input: Itine
     is_fixed: item.isFixed,
     note: item.note ?? null,
   };
-  void persist(async () => [
-    await supabase.from("itinerary_items").update(changes).eq("id", itemId),
-  ]);
+  persist([update("itinerary_items", itemId, changes)]);
 }
 
 export function removeItineraryItem(tripId: string, itemId: string) {
   patchTrip(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((x) => x.id !== itemId) }));
-  void persist(async () => [await supabase.from("itinerary_items").delete().eq("id", itemId)]);
+  persist([remove("itinerary_items", [itemId])]);
 }
 
 export function removePackingItem(tripId: string, itemId: string) {
   patchTrip(tripId, (t) => ({ ...t, packing: t.packing.filter((x) => x.id !== itemId) }));
-  void persist(async () => [await supabase.from("packing_items").delete().eq("id", itemId)]);
+  persist([remove("packing_items", [itemId])]);
 }
 
 /* ---------- who is travelling ---------- */
 
 export function setTravelType(tripId: string, travelType: TravelType) {
   patchTrip(tripId, (t) => ({ ...t, travelType }));
-  void persist(async () => [
-    await supabase.from("trips").update({ travel_type: travelType }).eq("id", tripId),
-  ]);
+  persist([update("trips", tripId, { travel_type: travelType })]);
 }
 
 export function addMember(tripId: string, name: string) {
   const member: Member = { id: newId(), name };
   patchTrip(tripId, (t) => ({ ...t, members: [...t.members, member] }));
-  void persist(async () => [await supabase.from("trip_members").insert(memberRow(tripId, member))]);
+  persist([insert("trip_members", [memberRow(tripId, member)])]);
 }
 
 /** Callers must make sure none of these members is used by an expense (see memberInUse). */
 export function removeMembers(tripId: string, memberIds: string[]) {
   if (memberIds.length === 0) return;
   patchTrip(tripId, (t) => ({ ...t, members: t.members.filter((m) => !memberIds.includes(m.id)) }));
-  void persist(async () => [await supabase.from("trip_members").delete().in("id", memberIds)]);
+  persist([remove("trip_members", memberIds)]);
 }
 
 /* ---------- budget and expenses ---------- */
 
 export function setBudget(tripId: string, budget: number | undefined) {
   patchTrip(tripId, (t) => ({ ...t, budget }));
-  void persist(async () => [
-    await supabase.from("trips").update({ budget: budget ?? null }).eq("id", tripId),
-  ]);
+  persist([update("trips", tripId, { budget: budget ?? null })]);
 }
 
 export type ExpenseInput = Omit<Expense, "id" | "createdAt">;
@@ -601,9 +748,7 @@ export function addExpenses(tripId: string, inputs: ExpenseInput[]) {
   const createdAt = new Date().toISOString();
   const items: Expense[] = inputs.map((input) => ({ id: newId(), createdAt, ...input }));
   patchTrip(tripId, (t) => ({ ...t, expenses: [...t.expenses, ...items] }));
-  void persist(async () => [
-    await supabase.from("expenses").insert(items.map((e) => expenseRow(tripId, e))),
-  ]);
+  persist([insert("expenses", items.map((e) => expenseRow(tripId, e)))]);
 }
 
 export function updateExpense(tripId: string, expenseId: string, input: ExpenseInput) {
@@ -622,10 +767,10 @@ export function updateExpense(tripId: string, expenseId: string, input: ExpenseI
     // Touch the column only when a range is set or cleared (see expenseRow).
     ...(input.spentUntil || before?.spentUntil ? { spent_until: input.spentUntil ?? null } : {}),
   };
-  void persist(async () => [await supabase.from("expenses").update(changes).eq("id", expenseId)]);
+  persist([update("expenses", expenseId, changes)]);
 }
 
 export function removeExpense(tripId: string, expenseId: string) {
   patchTrip(tripId, (t) => ({ ...t, expenses: t.expenses.filter((x) => x.id !== expenseId) }));
-  void persist(async () => [await supabase.from("expenses").delete().eq("id", expenseId)]);
+  persist([remove("expenses", [expenseId])]);
 }

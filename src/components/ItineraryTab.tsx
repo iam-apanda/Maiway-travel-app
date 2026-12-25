@@ -183,7 +183,7 @@ function EntryCard({
           href={directionsUrl(entry.place, previousPlace)}
           target="_blank"
           rel="noreferrer"
-          className="mb-1 ml-14 inline-flex min-h-9 items-center pl-1 text-xs font-medium text-accent"
+          className="ml-14 inline-flex min-h-11 items-center pl-1 text-xs font-medium text-accent"
         >
           ↓ Đường đi từ điểm trước
         </a>

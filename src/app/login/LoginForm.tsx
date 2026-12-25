@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { Logo } from "@/components/Logo";
 import { Field, inputClass } from "@/components/ui";
 import { resetStore } from "@/lib/store";
+import { LAST_EMAIL, readValue, writeValue } from "@/platform/storage";
 import { createClient } from "@/utils/supabase/client";
 
 const supabase = createClient();
@@ -12,14 +14,7 @@ const supabase = createClient();
 const noSubscribe = () => () => {};
 
 /** Last email used to sign in on this browser, so the form can be filled in next time. */
-const EMAIL_KEY = "maiway:last-email";
-const lastEmail = () => {
-  try {
-    return localStorage.getItem(EMAIL_KEY) ?? "";
-  } catch {
-    return "";
-  }
-};
+const lastEmail = () => readValue(LAST_EMAIL);
 
 export default function LoginForm({ linkError }: { linkError: boolean }) {
   const router = useRouter();
@@ -46,9 +41,7 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
     });
     setBusy(false);
     if (error) return setError(error.message);
-    try {
-      localStorage.setItem(EMAIL_KEY, email.trim());
-    } catch {}
+    writeValue(LAST_EMAIL, email.trim());
     setStep("code");
   };
 
@@ -146,6 +139,14 @@ export default function LoginForm({ linkError }: { linkError: boolean }) {
       {error && (
         <p className="mt-4 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>
       )}
+      <p className="mt-6 text-center text-sm text-muted">
+        <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 underline">
+          Quyền riêng tư
+        </Link>
+        <Link href="/terms" className="inline-flex min-h-11 items-center px-2 underline">
+          Điều khoản
+        </Link>
+      </p>
     </main>
   );
 }
