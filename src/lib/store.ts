@@ -11,6 +11,7 @@
 import { useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { buildGeneralTasks, buildPacking, buildTagPacking, buildTransportTasks, newId } from "./generate";
+import { removeTripPhotoFiles } from "./photos";
 import type {
   Expense,
   ExpenseCategory,
@@ -367,8 +368,12 @@ export function createTrip(input: NewTripInput): string {
 
 export function deleteTrip(id: string) {
   setCache((cache ?? []).filter((t) => t.id !== id));
-  // Members, transports, packing items and tasks are removed by "on delete cascade".
-  void persist(async () => [await supabase.from("trips").delete().eq("id", id)]);
+  // Members, transports, packing items, tasks and photo rows are removed by "on delete cascade";
+  // photo files in Storage are not, so they go first.
+  void persist(async () => {
+    await removeTripPhotoFiles(id);
+    return [await supabase.from("trips").delete().eq("id", id)];
+  });
 }
 
 export function addTransport(tripId: string, input: Omit<Transport, "id">) {

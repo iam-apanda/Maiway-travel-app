@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ExpensesTab } from "@/components/ExpensesTab";
+import { PhotosTab } from "@/components/PhotosTab";
 import { ChevronLeft, MapIcon, PencilIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
 import { MembersCard } from "@/components/MembersCard";
@@ -37,8 +38,8 @@ import {
 import type { PackingCategory, PackingItem, Task, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
-type Tab = "tasks" | "plan" | "money" | "packing" | "info";
-const TABS: Tab[] = ["tasks", "plan", "money", "packing", "info"];
+type Tab = "tasks" | "plan" | "money" | "photos" | "packing" | "info";
+const TABS: Tab[] = ["tasks", "plan", "money", "photos", "packing", "info"];
 
 /** Height of the sticky tab bar: an element hidden under it counts as scrolled away. */
 const TAB_BAR_HEIGHT = 64;
@@ -170,6 +171,7 @@ export default function TripView() {
             [
               ["plan", "Lịch trình"],
               ["money", "Chi phí"],
+              ["photos", "Ảnh"],
               ["tasks", `Việc (${tasksLeft})`],
               ["packing", `Đồ (${packLeft})`],
               ["info", "Chuyến đi"],
@@ -193,6 +195,7 @@ export default function TripView() {
       {tab === "tasks" && <TasksTab trip={trip} />}
       {tab === "plan" && <ItineraryTab trip={trip} />}
       {tab === "money" && <ExpensesTab trip={trip} />}
+      {tab === "photos" && <PhotosTab trip={trip} />}
       {tab === "packing" && <PackingTab trip={trip} />}
       {tab === "info" && <InfoTab trip={trip} onEdit={() => setEditing(true)} />}
     </main>
