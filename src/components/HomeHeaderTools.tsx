@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { BellIcon, CloseIcon, SearchIcon } from "@/components/icons";
 import { Tag } from "@/components/ui";
-import { type TripAlert, tripAlerts } from "@/lib/alerts";
+import { type TripAlert, sharingAlerts, tripAlerts } from "@/lib/alerts";
 import { SEARCH_KIND_LABEL, type SearchResult, searchTrips } from "@/lib/search";
+import { dismissNotice } from "@/lib/sharing";
+import { useSharing } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
 /* Tools in the Home header. Both sit on the ocean gradient, so they use glass level 2. */
@@ -17,7 +19,8 @@ const TONE_LABEL: Record<TripAlert["tone"], string> = {
 };
 
 /**
- * Bell with a Sunshine count badge; opens a solid card of reminders built
+ * Bell with a Sunshine count badge; opens a solid card of requests and news
+ * from people sharing a trip, then reminders built
  * from the trips (overdue and due-soon tasks, trips and activities coming up,
  * over budget). Closes on Escape or a click outside.
  */
@@ -25,7 +28,8 @@ export function NotificationsButton({ trips, now }: { trips: Trip[]; now: number
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const alerts = tripAlerts(trips, now);
+  const sharing = useSharing();
+  const alerts = [...sharingAlerts(sharing, trips), ...tripAlerts(trips, now)];
   const urgent = alerts.filter((a) => a.tone !== "aqua").length;
 
   useEffect(() => {
@@ -92,14 +96,17 @@ export function NotificationsButton({ trips, now }: { trips: Trip[]; now: number
                 <li key={a.id} className="border-t border-line">
                   <Link
                     href={a.href}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      setOpen(false);
+                      if (a.noticeId) void dismissNotice(a.noticeId);
+                    }}
                     className="flex items-start gap-3 px-4 py-3 hover:bg-bg"
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="text-sm font-semibold">{a.title}</span>
                       <span className="text-[13px] text-muted">{a.detail}</span>
                     </span>
-                    <Tag tone={a.tone}>{TONE_LABEL[a.tone]}</Tag>
+                    <Tag tone={a.tone}>{a.label ?? TONE_LABEL[a.tone]}</Tag>
                   </Link>
                 </li>
               ))}

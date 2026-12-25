@@ -173,7 +173,8 @@ function EntryCard({
   trip: Trip;
   entry: TimelineEntry;
   previousPlace?: string;
-  onEdit: (item: ItineraryItem) => void;
+  /** Unset when the user may only view */
+  onEdit?: (item: ItineraryItem) => void;
 }) {
   const showLeg = previousPlace && entry.place && previousPlace !== entry.place;
   return (
@@ -231,7 +232,7 @@ function EntryCard({
                 Chỉ đường
               </a>
             )}
-            {entry.item && (
+            {entry.item && onEdit && (
               <>
                 <button type="button" onClick={() => onEdit(entry.item!)} className="inline-flex min-h-11 items-center font-semibold text-accent">
                   Sửa
@@ -247,7 +248,7 @@ function EntryCard({
                 </button>
               </>
             )}
-            {entry.source === "transport" && (
+            {entry.source === "transport" && trip.role === "owner" && (
               <span className="inline-flex min-h-11 items-center text-xs text-muted">Sửa ở tab Chuyến đi</span>
             )}
           </div>
@@ -258,18 +259,20 @@ function EntryCard({
   );
 }
 
-function GapCard({ gap, onPlan }: { gap: Gap; onPlan: () => void }) {
+function GapCard({ gap, onPlan }: { gap: Gap; onPlan?: () => void }) {
   return (
     <li className="flex gap-3">
       <div className="w-11 shrink-0 pt-3 text-center text-[13px] text-muted tabular-nums">{time(gap.start)}</div>
       <button
         type="button"
         onClick={onPlan}
+        disabled={!onPlan}
         className="flex-1 rounded-[20px] border border-dashed border-warn/60 bg-warn-soft/80 p-3 text-left"
       >
         <p className="text-sm font-semibold text-warn">Trống {formatDuration(gap.minutes)}</p>
         <p className="text-xs text-muted">
-          {time(gap.start)}–{time(gap.end)} · Chạm để lên kế hoạch
+          {time(gap.start)}–{time(gap.end)}
+          {onPlan && " · Chạm để lên kế hoạch"}
         </p>
       </button>
     </li>
@@ -280,6 +283,7 @@ function GapCard({ gap, onPlan }: { gap: Gap; onPlan: () => void }) {
 
 export function ItineraryTab({ trip }: { trip: Trip }) {
   const now = useNow();
+  const canEdit = trip.role !== "member";
   const days = tripDays(trip.startDate, trip.endDate);
   const today = now ? toLocal(new Date(now)).slice(0, 10) : "";
   const [picked, setPicked] = useState<string | null>(null);
@@ -349,13 +353,13 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
         )}
       </div>
 
-      {draft && !draft.editingId && <ItineraryForm trip={trip} initial={draft} onDone={() => setDraft(null)} />}
+      {canEdit && draft && !draft.editingId && <ItineraryForm trip={trip} initial={draft} onDone={() => setDraft(null)} />}
 
       <ul className="space-y-3">
         {rows.map((r) => {
-          if (r.gap) return <GapCard key={`gap-${r.gap.start}`} gap={r.gap} onPlan={() => planGap(r.gap!)} />;
+          if (r.gap) return <GapCard key={`gap-${r.gap.start}`} gap={r.gap} onPlan={canEdit ? () => planGap(r.gap!) : undefined} />;
           const e = r.entry!;
-          if (draft?.editingId === e.id)
+          if (canEdit && draft?.editingId === e.id)
             return (
               <li key={e.id}>
                 <ItineraryForm trip={trip} initial={draft} onDone={() => setDraft(null)} />
@@ -367,15 +371,15 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
               trip={trip}
               entry={e}
               previousPlace={previousPlace.get(e.id)}
-              onEdit={(item) => setDraft(draftFromItem(item))}
+              onEdit={canEdit ? (item) => setDraft(draftFromItem(item)) : undefined}
             />
           );
         })}
       </ul>
 
-      {importing && <ItineraryImport trip={trip} onClose={() => setImporting(false)} />}
+      {canEdit && importing && <ItineraryImport trip={trip} onClose={() => setImporting(false)} />}
 
-      {!draft && !importing && (
+      {canEdit && !draft && !importing && (
         <div className="space-y-1">
           <button
             type="button"

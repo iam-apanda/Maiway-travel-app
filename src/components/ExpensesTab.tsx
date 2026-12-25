@@ -9,6 +9,7 @@ import {
   EXPENSE_CATEGORY_COLOR,
   EXPENSE_CATEGORY_LABEL,
   SPEND_CATEGORIES,
+  expenseTitle,
   formatVnd,
   formatVndShort,
   isSpending,
@@ -69,7 +70,10 @@ function BudgetCard({ trip }: { trip: Trip }) {
             <span className="text-[13px] font-semibold text-accent">Đã chi</span>
             <span className="text-[30px] leading-none font-extrabold tracking-[-0.03em]">{formatVnd(spent)}</span>
           </div>
-          {!editing && (
+          {trip.role !== "owner" && budget && (
+            <span className="pb-1 text-[13px] text-muted">/ {formatVnd(budget)}</span>
+          )}
+          {trip.role === "owner" && !editing && (
             <button
               type="button"
               onClick={() => {
@@ -314,7 +318,9 @@ export function SettleCard({
   className?: string;
 }) {
   const now = useNow();
+  const canEdit = trip.role !== "member";
   const name = (id: string) => trip.members.find((m) => m.id === id)?.name ?? "?";
+  const savedName = (id: string) => trip.members.find((m) => m.id === id)?.savedName ?? "?";
   const transfers = settleUp(trip.members, trip.expenses);
 
   /** Repayments are stored as "settle" expenses; delete one in "Gần đây" to undo it. */
@@ -323,7 +329,7 @@ export function SettleCard({
     addExpenses(
       trip.id,
       list.map((t) => ({
-        title: `${name(t.from)} trả ${name(t.to)}`,
+        title: `${savedName(t.from)} trả ${savedName(t.to)}`,
         category: "settle" as const,
         amount: t.amount,
         paidBy: t.from,
@@ -342,7 +348,7 @@ export function SettleCard({
     <section className={`flex flex-col gap-2.5 ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-bold">Chia tiền nhóm</h2>
-        {transfers.length > 1 && (
+        {canEdit && transfers.length > 1 && (
           <button
             type="button"
             onClick={settleAll}
@@ -362,14 +368,16 @@ export function SettleCard({
                 {name(t.from)} → {name(t.to)}
               </span>
               <span className="font-bold tabular-nums">{formatVnd(t.amount)}</span>
-              <button
-                type="button"
-                onClick={() => record([t])}
-                aria-label={`${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
-                className="min-h-11 shrink-0 rounded-full border border-brand px-3 text-xs font-semibold text-accent"
-              >
-                Đã trả
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => record([t])}
+                  aria-label={`${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
+                  className="min-h-11 shrink-0 rounded-full border border-brand px-3 text-xs font-semibold text-accent"
+                >
+                  Đã trả
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -379,6 +387,8 @@ export function SettleCard({
 }
 
 function ExpenseRow({ trip, expense, onEdit }: { trip: Trip; expense: Expense; onEdit: () => void }) {
+  const canEdit = trip.role !== "member";
+  const title = expenseTitle(trip, expense);
   const payer = trip.members.find((m) => m.id === expense.paidBy)?.name;
   const meta =
     expense.category === "settle"
@@ -396,27 +406,31 @@ function ExpenseRow({ trip, expense, onEdit }: { trip: Trip; expense: Expense; o
       <button
         type="button"
         onClick={onEdit}
-        disabled={expense.category === "settle"}
-        aria-label={expense.category === "settle" ? undefined : `Sửa ${expense.title}`}
+        disabled={!canEdit || expense.category === "settle"}
+        aria-label={!canEdit || expense.category === "settle" ? undefined : `Sửa ${title}`}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
         <IconBadge>{initial(expense.category)}</IconBadge>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{expense.title}</span>
+          <span className="block truncate text-sm font-semibold">{title}</span>
           <span className="block truncate text-xs text-muted">{meta}</span>
         </span>
         <span className="shrink-0 text-sm font-bold tabular-nums">{formatVndShort(expense.amount)}</span>
       </button>
-      <button
-        type="button"
-        onClick={() => {
-          if (confirm(`Xoá "${expense.title}"?`)) removeExpense(trip.id, expense.id);
-        }}
-        aria-label={`Xoá ${expense.title}`}
-        className="flex size-11 shrink-0 items-center justify-center text-lg text-muted"
-      >
-        ×
-      </button>
+      {canEdit ? (
+        <button
+          type="button"
+          onClick={() => {
+            if (confirm(`Xoá "${title}"?`)) removeExpense(trip.id, expense.id);
+          }}
+          aria-label={`Xoá ${title}`}
+          className="flex size-11 shrink-0 items-center justify-center text-lg text-muted"
+        >
+          ×
+        </button>
+      ) : (
+        <span className="h-11 w-2" aria-hidden />
+      )}
     </li>
   );
 }
@@ -444,7 +458,7 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
 
   return (
     <div className="space-y-3.5 pb-24">
-      {adding && <ExpenseForm trip={trip} onDone={() => setAdding(false)} />}
+      {adding && trip.role !== "member" && <ExpenseForm trip={trip} onDone={() => setAdding(false)} />}
 
       <BudgetCard trip={trip} />
 
@@ -474,11 +488,11 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
       <section className="flex flex-col gap-2">
         <h2 className="text-[15px] font-bold">Gần đây</h2>
         {recent.length === 0 ? (
-          <p className="text-sm text-muted">Chưa có khoản chi nào. Bấm + để ghi khoản đầu tiên.</p>
+          <p className="text-sm text-muted">Chưa có khoản chi nào.{trip.role !== "member" && " Bấm + để ghi khoản đầu tiên."}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {recent.map((e) =>
-              editing === e.id ? (
+              editing === e.id && trip.role !== "member" ? (
                 <li key={e.id}>
                   <ExpenseForm trip={trip} expense={e} onDone={() => setEditing(null)} />
                 </li>
@@ -498,7 +512,7 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
         )}
       </section>
 
-      {!adding && (
+      {!adding && trip.role !== "member" && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-md justify-end px-5">
           <button
             type="button"

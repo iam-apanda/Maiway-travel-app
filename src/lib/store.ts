@@ -7,7 +7,9 @@
  * open without a connection. Every action updates the cache first, so the screen responds
  * instantly, then waits in the outbox until Supabase has it. If the server refuses a
  * change, the cache is reloaded from Supabase and an error is shown.
- * Row Level Security (supabase/schema.sql) limits every query to the signed-in user.
+ * Row Level Security (supabase/007_sharing.sql) limits every query to trips the signed-in
+ * user owns or has joined. Other members change trips too, so they are also read again
+ * when the app comes back to the front.
  */
 import { useSyncExternalStore } from "react";
 import { clearLocalData, db, type Op } from "@/data/db";
@@ -16,6 +18,7 @@ import { watchNetwork } from "@/platform/network";
 import { saveOfflineShell } from "@/platform/offlineShell";
 import { createClient } from "@/utils/supabase/client";
 import { buildGeneralTasks, buildPacking, buildTagPacking, buildTransportTasks, newId } from "./generate";
+import { resetPackingTemplates } from "./packingTemplates";
 import type {
   Expense,
   ExpenseCategory,
@@ -33,8 +36,62 @@ import type {
 
 const supabase = createClient();
 
-/** The trip owner's own member row, created with every trip. */
+/** Name of the owner's own member row until they invite someone; also how your own name is shown to you. */
 export const SELF_NAME = "Mình";
+
+/* ---------- sharing: invites, requests, notices ---------- */
+
+export interface JoinRequest {
+  id: string;
+  tripId: string;
+  tripName: string;
+  name: string;
+  email: string;
+  /** Says they are someone already on the member list */
+  claimsMember: boolean;
+  /** Sent by the signed-in user, waiting for the owner */
+  mine: boolean;
+}
+
+export type NoticeKind =
+  | "join_approved"
+  | "join_rejected"
+  | "edit_granted"
+  | "edit_declined"
+  | "edit_revoked"
+  | "removed"
+  | "task_assigned"
+  | "task_nudge";
+
+export interface Notice {
+  id: string;
+  tripId: string;
+  tripName: string;
+  kind: NoticeKind;
+  /** The task's text, for news about a task */
+  detail?: string;
+  /** Who did it, as named in the trip */
+  actor?: string;
+}
+
+export interface Invite {
+  tripId: string;
+  token: string;
+  /** ISO time with zone */
+  expiresAt: string;
+}
+
+export interface Sharing {
+  /** False while supabase/007_sharing.sql has not been run */
+  ready: boolean;
+  /** The signed-in user; "" until loaded */
+  userId: string;
+  requests: JoinRequest[];
+  notices: Notice[];
+  invites: Invite[];
+}
+
+const NO_SHARING: Sharing = { ready: true, userId: "", requests: [], notices: [], invites: [] };
 
 /* ---------- cache ---------- */
 
@@ -47,6 +104,7 @@ let userId: string | undefined;
 let syncError: string | null = null;
 /** False while supabase/003_expenses.sql has not been run, so the Chi phí tab can say so. */
 let expensesReady = true;
+let sharing: Sharing = NO_SHARING;
 
 function emit() {
   listeners.forEach((l) => l());
@@ -89,7 +147,15 @@ interface TripRow {
   /** Missing until supabase/003_expenses.sql has been run */
   budget?: number | null;
   created_at: string;
-  trip_members: { id: string; name: string }[];
+  owner_id: string;
+  trip_members: {
+    id: string;
+    name: string;
+    /** This and the next two are missing until supabase/007_sharing.sql has been run */
+    user_id?: string | null;
+    can_edit?: boolean;
+    edit_requested_at?: string | null;
+  }[];
   transports: {
     id: string;
     mode: TransportMode;
@@ -98,7 +164,14 @@ interface TripRow {
     depart_at: string;
     note: string | null;
   }[];
-  packing_items: { id: string; text: string; category: PackingCategory; done: boolean }[];
+  packing_items: {
+    id: string;
+    text: string;
+    category: PackingCategory;
+    done: boolean;
+    /** null = the group's list; missing until supabase/007_sharing.sql has been run */
+    owner_id?: string | null;
+  }[];
   tasks: {
     id: string;
     text: string;
@@ -106,6 +179,9 @@ interface TripRow {
     done: boolean;
     details: string[] | null;
     transport_id: string | null;
+    /** This and the next are missing until supabase/008_task_assignee.sql has been run */
+    assignee_id?: string | null;
+    last_nudged_at?: string | null;
   }[];
   itinerary_items: {
     id: string;
@@ -158,9 +234,28 @@ const expenseRow = (tripId: string, e: Expense) => ({
   created_at: e.createdAt,
 });
 
-function fromRow(r: TripRow, expenses: Expense[]): Trip {
+function fromMemberRow(m: TripRow["trip_members"][number], trip: TripRow, userId: string): Member {
+  const isMe = m.user_id ? m.user_id === userId : m.name === SELF_NAME && trip.owner_id === userId;
+  return {
+    id: m.id,
+    name: isMe ? SELF_NAME : m.name,
+    savedName: m.name,
+    isMe,
+    isOwner: m.user_id === trip.owner_id,
+    hasAccount: !!m.user_id,
+    canEdit: !!m.can_edit,
+    wantsEdit: !!m.edit_requested_at,
+  };
+}
+
+function fromRow(r: TripRow, expenses: Expense[], userId: string): Trip {
+  const members = r.trip_members
+    .map((m) => fromMemberRow(m, r, userId))
+    // trip_members has no order column; keep "Mình" first so it stays the default payer.
+    .sort((a, b) => Number(!!b.isMe) - Number(!!a.isMe) || a.name.localeCompare(b.name, "vi"));
   return {
     id: r.id,
+    role: r.owner_id === userId ? "owner" : members.some((m) => m.isMe && m.canEdit) ? "editor" : "member",
     name: r.name,
     destination: r.destination,
     startDate: r.start_date,
@@ -170,10 +265,7 @@ function fromRow(r: TripRow, expenses: Expense[]): Trip {
     budget: r.budget == null ? undefined : Number(r.budget),
     expenses,
     createdAt: r.created_at,
-    // trip_members has no order column; keep "Mình" first so it stays the default payer.
-    members: r.trip_members
-      .map((m) => ({ id: m.id, name: m.name }))
-      .sort((a, b) => Number(b.name === SELF_NAME) - Number(a.name === SELF_NAME)),
+    members,
     transports: r.transports.map((t) => ({
       id: t.id,
       mode: t.mode,
@@ -182,7 +274,13 @@ function fromRow(r: TripRow, expenses: Expense[]): Trip {
       departAt: toLocalTime(t.depart_at)!,
       note: t.note ?? undefined,
     })),
-    packing: r.packing_items.map((p) => ({ ...p })),
+    packing: r.packing_items.map((p) => ({
+      id: p.id,
+      text: p.text,
+      category: p.category,
+      done: p.done,
+      shared: p.owner_id === null,
+    })),
     tasks: r.tasks.map((t) => ({
       id: t.id,
       text: t.text,
@@ -190,6 +288,8 @@ function fromRow(r: TripRow, expenses: Expense[]): Trip {
       done: t.done,
       details: t.details ?? undefined,
       transportId: t.transport_id ?? undefined,
+      assigneeId: t.assignee_id ?? undefined,
+      nudgedAt: t.last_nudged_at ?? undefined,
     })),
     itinerary: r.itinerary_items.map((i) => ({
       id: i.id,
@@ -214,7 +314,7 @@ const itineraryRow = (tripId: string, i: ItineraryItem) => ({
   note: i.note ?? null,
 });
 
-const memberRow = (tripId: string, m: Member) => ({ id: m.id, trip_id: tripId, name: m.name });
+const memberRow = (tripId: string, m: Member) => ({ id: m.id, trip_id: tripId, name: m.savedName });
 const transportRow = (tripId: string, t: Transport) => ({
   id: t.id,
   trip_id: tripId,
@@ -224,7 +324,15 @@ const transportRow = (tripId: string, t: Transport) => ({
   depart_at: t.departAt,
   note: t.note ?? null,
 });
-const packingRow = (tripId: string, p: PackingItem) => ({ ...p, trip_id: tripId });
+/** Personal items leave owner_id out: the database fills in the signed-in user. */
+const packingRow = (tripId: string, p: PackingItem) => ({
+  id: p.id,
+  trip_id: tripId,
+  text: p.text,
+  category: p.category,
+  done: p.done,
+  ...(p.shared ? { owner_id: null } : {}),
+});
 const taskRow = (tripId: string, t: Task) => ({
   id: t.id,
   trip_id: tripId,
@@ -233,6 +341,7 @@ const taskRow = (tripId: string, t: Task) => ({
   done: t.done,
   details: t.details ?? null,
   transport_id: t.transportId ?? null,
+  ...(t.assigneeId ? { assignee_id: t.assigneeId } : {}),
 });
 
 /* ---------- on-device copy ---------- */
@@ -256,6 +365,7 @@ async function start() {
   try {
     const { data } = await supabase.auth.getSession();
     const signedIn = data.session?.user.id;
+    if (mine === epoch) userId = signedIn; // known even when on-device storage is refused below
     const saved = await db.snapshots.get("trips");
     if (mine !== epoch) return;
     if (saved?.userId && signedIn && saved.userId !== signedIn) await clearLocalData();
@@ -287,6 +397,9 @@ export interface SyncState {
 
 const IDLE: SyncState = { offline: false, pending: 0 };
 const RETRY_MS = 20_000;
+/** Coming back to the app sooner than this does not read the trips again. */
+const FRESH_MS = 10_000;
+let loadedAt = 0;
 let syncState = IDLE;
 /** Goes up at every sign-in or sign-out, so answers meant for the previous account are ignored. */
 let epoch = 0;
@@ -310,7 +423,12 @@ function watch() {
   const retry = () => {
     if (syncState.offline || syncState.pending > 0) void sync();
   };
-  watchNetwork(retry, () => setSyncState({ ...syncState, offline: true }));
+  const onReturn = () => {
+    // Before the start-up check, waiting changes may belong to the previous account.
+    if (started && Date.now() - loadedAt > FRESH_MS) void sync();
+    else retry();
+  };
+  watchNetwork(onReturn, () => setSyncState({ ...syncState, offline: true }));
   setInterval(retry, RETRY_MS);
 }
 
@@ -333,6 +451,13 @@ function sync(read = true): Promise<void> {
     syncing = null;
   });
   return syncing;
+}
+
+/** Reads everything again, e.g. after answering a request. */
+export async function refresh() {
+  if (!started) return loading ? undefined : start();
+  edits++; // a read already under way may predate what the caller just did
+  await sync();
 }
 
 async function syncOnce() {
@@ -359,20 +484,63 @@ async function syncOnce() {
     return;
   }
   readNeeded = false;
+  loadedAt = Date.now();
   expensesReady = answer.expensesReady;
+  sharing = answer.sharing;
   setCache(answer.trips);
   void saveOfflineShell();
 }
 
+interface RequestRow {
+  id: string;
+  trip_id: string;
+  user_id: string;
+  member_id: string | null;
+  name: string;
+  email: string;
+  trip_name: string;
+}
+
+async function loadSharing(userId: string): Promise<Sharing> {
+  const [requests, notices, invites] = await Promise.all([
+    supabase.from("trip_join_requests").select("id, trip_id, user_id, member_id, name, email, trip_name").order("created_at"),
+    supabase.from("notices").select("*").order("created_at", { ascending: false }),
+    supabase.from("trip_invites").select("trip_id, token, expires_at"),
+  ]);
+  if (requests.error || notices.error || invites.error) {
+    // Only a missing table means "not set up"; after a network hiccup keep what was there.
+    const missing = [requests, notices, invites].some((r) => r.error?.code === "PGRST205" || r.error?.code === "42P01");
+    return missing ? { ...NO_SHARING, userId, ready: false } : { ...sharing, userId };
+  }
+  return {
+    ready: true,
+    userId,
+    requests: (requests.data as RequestRow[]).map((r) => ({
+      id: r.id,
+      tripId: r.trip_id,
+      tripName: r.trip_name,
+      name: r.name,
+      email: r.email,
+      claimsMember: r.member_id !== null,
+      mine: r.user_id === userId,
+    })),
+    notices: notices.data.map((n) => ({ id: n.id, tripId: n.trip_id, tripName: n.trip_name, kind: n.kind as NoticeKind, detail: n.detail ?? undefined, actor: n.actor ?? undefined })),
+    invites: invites.data.map((i) => ({ tripId: i.trip_id, token: i.token, expiresAt: i.expires_at })),
+  };
+}
+
 /** Reads all trips; "offline" when there was no answer, null when the server reported an error. */
-async function load(): Promise<{ trips: Trip[]; expensesReady: boolean } | "offline" | null> {
+async function load(): Promise<{ trips: Trip[]; expensesReady: boolean; sharing: Sharing } | "offline" | null> {
+  const me = userId;
+  if (!me) return null; // signed out: nothing to read
   // Expenses are fetched on their own so trips still load before 003_expenses.sql is run.
-  const [{ data, error, status }, spent] = await Promise.all([
+  const [{ data, error, status }, spent, shared] = await Promise.all([
     supabase
       .from("trips")
       .select("*, trip_members(*), transports(*), packing_items(*), tasks(*), itinerary_items(*)")
       .order("start_date"),
     supabase.from("expenses").select("*").order("created_at"),
+    loadSharing(me),
   ]);
   // Never show trips without their expenses because only that half failed to arrive.
   if ((error && isTemporary(status)) || (spent.error && isTemporary(spent.status))) return "offline";
@@ -386,8 +554,9 @@ async function load(): Promise<{ trips: Trip[]; expensesReady: boolean } | "offl
     byTrip.set(row.trip_id, [...(byTrip.get(row.trip_id) ?? []), fromExpenseRow(row)]);
   }
   return {
-    trips: (data as TripRow[]).map((r) => fromRow(r, byTrip.get(r.id) ?? [])),
+    trips: (data as TripRow[]).map((r) => fromRow(r, byTrip.get(r.id) ?? [], me)),
     expensesReady: !spent.error,
+    sharing: shared,
   };
 }
 
@@ -417,6 +586,9 @@ export function resetStore() {
   loading = false;
   started = false;
   userId = undefined;
+  loadedAt = 0;
+  sharing = NO_SHARING;
+  resetPackingTemplates();
   syncError = null;
   syncState = IDLE;
   emit();
@@ -450,6 +622,17 @@ export function useTrip(id: string): Trip | null | undefined {
 /** False until the expenses table exists in Supabase (supabase/003_expenses.sql). */
 export function useExpensesReady(): boolean {
   return useSyncExternalStore(listen, () => expensesReady, () => true);
+}
+
+export function useSharing(): Sharing {
+  return useSyncExternalStore(listen, () => sharing, () => NO_SHARING);
+}
+
+/** Changes the sharing state on screen; the write itself is in lib/sharing.ts. */
+export function patchSharing(change: (s: Sharing) => Sharing) {
+  edits++;
+  sharing = change(sharing);
+  emit();
 }
 
 export function useSyncError(): [string | null, () => void] {
@@ -493,13 +676,21 @@ export function createTrip(input: NewTripInput): string {
   const transports: Transport[] = input.transports.map((t) => ({ ...t, id: newId() }));
   const trip: Trip = {
     id: newId(),
+    role: "owner",
     name: input.name,
     destination: input.destination,
     startDate: input.startDate,
     endDate: input.endDate,
     travelType: input.travelType,
     tags: input.tags,
-    members: input.memberNames.map((name) => ({ id: newId(), name })),
+    members: input.memberNames.map((name) => ({
+      id: newId(),
+      name,
+      savedName: name,
+      isMe: name === SELF_NAME,
+      isOwner: name === SELF_NAME,
+      hasAccount: name === SELF_NAME,
+    })),
     transports,
     packing: input.packing ?? buildPacking(input.tags),
     tasks: [
@@ -601,6 +792,7 @@ export function updateTransport(tripId: string, transportId: string, input: Omit
   const tasks = buildTransportTasks(transport, trip.tags.includes("abroad")).map((t, i) => ({
     ...t,
     done: old[i]?.done ?? false,
+    assigneeId: old[i]?.assigneeId,
   }));
   patchTrip(tripId, (t) => ({
     ...t,
@@ -630,8 +822,8 @@ export function removeTransport(tripId: string, transportId: string) {
   persist([remove("transports", [transportId])]);
 }
 
-export function addTask(tripId: string, input: { text: string; dueAt?: string }) {
-  const task: Task = { id: newId(), text: input.text, dueAt: input.dueAt, done: false };
+export function addTask(tripId: string, input: { text: string; dueAt?: string; assigneeId?: string }) {
+  const task: Task = { id: newId(), ...input, done: false };
   patchTrip(tripId, (t) => ({ ...t, tasks: [...t.tasks, task] }));
   persist([insert("tasks", [taskRow(tripId, task)])]);
 }
@@ -644,12 +836,21 @@ export function setTaskDone(tripId: string, taskId: string, done: boolean) {
   persist([update("tasks", taskId, { done })]);
 }
 
+/** Puts a member in charge of a task; undefined for nobody. */
+export function assignTask(tripId: string, taskId: string, assigneeId: string | undefined) {
+  patchTrip(tripId, (t) => ({
+    ...t,
+    tasks: t.tasks.map((x) => (x.id === taskId ? { ...x, assigneeId } : x)),
+  }));
+  persist([update("tasks", taskId, { assignee_id: assigneeId ?? null })]);
+}
+
 export function removeTask(tripId: string, taskId: string) {
   patchTrip(tripId, (t) => ({ ...t, tasks: t.tasks.filter((x) => x.id !== taskId) }));
   persist([remove("tasks", [taskId])]);
 }
 
-export function addPackingItem(tripId: string, input: { text: string; category: PackingCategory }) {
+export function addPackingItem(tripId: string, input: { text: string; category: PackingCategory; shared?: boolean }) {
   const item: PackingItem = { id: newId(), ...input, done: false };
   patchTrip(tripId, (t) => ({ ...t, packing: [...t.packing, item] }));
   persist([insert("packing_items", [packingRow(tripId, item)])]);
@@ -661,6 +862,15 @@ export function setPackingDone(tripId: string, itemId: string, done: boolean) {
     packing: t.packing.map((x) => (x.id === itemId ? { ...x, done } : x)),
   }));
   persist([update("packing_items", itemId, { done })]);
+}
+
+/** Starts a personal list for someone who joined later, with the usual items for this kind of trip. */
+export function addSuggestedPacking(tripId: string) {
+  const trip = cache?.find((t) => t.id === tripId);
+  if (!trip) return;
+  const items = buildPacking(trip.tags);
+  patchTrip(tripId, (t) => ({ ...t, packing: [...t.packing, ...items] }));
+  persist([insert("packing_items", items.map((p) => packingRow(tripId, p)))]);
 }
 
 export type ItineraryInput = Omit<ItineraryItem, "id">;
@@ -722,7 +932,7 @@ export function setTravelType(tripId: string, travelType: TravelType) {
 }
 
 export function addMember(tripId: string, name: string) {
-  const member: Member = { id: newId(), name };
+  const member: Member = { id: newId(), name, savedName: name };
   patchTrip(tripId, (t) => ({ ...t, members: [...t.members, member] }));
   persist([insert("trip_members", [memberRow(tripId, member)])]);
 }
@@ -730,7 +940,11 @@ export function addMember(tripId: string, name: string) {
 /** Callers must make sure none of these members is used by an expense (see memberInUse). */
 export function removeMembers(tripId: string, memberIds: string[]) {
   if (memberIds.length === 0) return;
-  patchTrip(tripId, (t) => ({ ...t, members: t.members.filter((m) => !memberIds.includes(m.id)) }));
+  patchTrip(tripId, (t) => ({
+    ...t,
+    members: t.members.filter((m) => !memberIds.includes(m.id)),
+    tasks: t.tasks.map((x) => (x.assigneeId && memberIds.includes(x.assigneeId) ? { ...x, assigneeId: undefined } : x)),
+  }));
   persist([remove("trip_members", memberIds)]);
 }
 

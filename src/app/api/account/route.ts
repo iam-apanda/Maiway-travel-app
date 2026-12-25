@@ -18,8 +18,20 @@ export async function DELETE() {
 
   // Rows go with the account ("on delete cascade"), photo files do not. They go first, so a failure
   // here leaves an account that can try again rather than files nobody owns.
-  const { data: trips, error } = await supabase.from("trips").select("id").eq("owner_id", user.id);
-  if (error) return fail("Chưa đọc được dữ liệu để xoá. Hãy thử lại.", 500);
+  const [{ data: trips, error }, { data: photos, error: photosError }] = await Promise.all([
+    supabase.from("trips").select("id, name, trip_members(user_id)").eq("owner_id", user.id),
+    supabase.from("trip_photos").select("trip_id, storage_path, thumb_path").eq("uploaded_by", user.id),
+  ]);
+  if (error || photosError) return fail("Chưa đọc được dữ liệu để xoá. Hãy thử lại.", 500);
+
+  // A shared trip must keep an owner: checked before anything is removed.
+  const shared = trips.filter((t) => t.trip_members.some((m) => m.user_id && m.user_id !== user.id));
+  if (shared.length > 0)
+    return fail(
+      `Bạn đang là chủ của chuyến có người khác tham gia: ${shared.map((t) => t.name).join(", ")}. Hãy trao quyền chủ chuyến cho người khác hoặc xoá các chuyến này trước.`,
+      409,
+    );
+
   const bucket = supabase.storage.from(BUCKET);
   for (const { id } of trips) {
     for (;;) {
@@ -29,6 +41,14 @@ export async function DELETE() {
       const { data: removed, error: removeError } = await bucket.remove(files.map((f) => `${id}/${f.name}`));
       if (removeError || removed.length === 0) return fail("Chưa xoá được ảnh. Hãy thử lại.", 500);
     }
+  }
+
+  // Photos added to other people's trips: their rows go with the account too.
+  const own = new Set(trips.map((t) => t.id));
+  const elsewhere = photos.filter((p) => !own.has(p.trip_id)).flatMap((p) => [p.storage_path, p.thumb_path]);
+  for (let i = 0; i < elsewhere.length; i += 1000) {
+    const { error: removeError } = await bucket.remove(elsewhere.slice(i, i + 1000));
+    if (removeError) return fail("Chưa xoá được ảnh. Hãy thử lại.", 500);
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);

@@ -15,6 +15,7 @@ import {
   uploadPhoto,
   type Photo,
 } from "@/lib/photos";
+import { useSharing } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
@@ -50,6 +51,7 @@ export function PhotosTab({ trip }: { trip: Trip }) {
 }
 
 function Journal({ trip }: { trip: Trip }) {
+  const { userId } = useSharing();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [upload, setUpload] = useState<Upload | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -201,6 +203,7 @@ function Journal({ trip }: { trip: Trip }) {
           index={open}
           onIndex={setOpen}
           onClose={() => setOpen(null)}
+          canDelete={(p) => trip.role === "owner" || p.uploadedBy === userId}
           onDeleted={(id) => {
             const rest = photos.filter((p) => p.id !== id);
             setLoad({ kind: "ready", photos: rest });
@@ -217,12 +220,15 @@ function Viewer({
   index,
   onIndex,
   onClose,
+  canDelete,
   onDeleted,
 }: {
   photos: Photo[];
   index: number;
   onIndex: (i: number) => void;
   onClose: () => void;
+  /** Your own photos, or any photo for the trip's owner */
+  canDelete: (photo: Photo) => boolean;
   onDeleted: (id: string) => void;
 }) {
   const photo = photos[index];
@@ -283,14 +289,16 @@ function Viewer({
           <span className="text-white/60"> · {index + 1}/{photos.length}</span>
         </p>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={remove}
-            disabled={deleting}
-            className="min-h-11 px-3 text-sm font-semibold text-red-300 disabled:opacity-50"
-          >
-            {deleting ? "Đang xoá…" : "Xoá"}
-          </button>
+          {canDelete(photo) && (
+            <button
+              type="button"
+              onClick={remove}
+              disabled={deleting}
+              className="min-h-11 px-3 text-sm font-semibold text-red-300 disabled:opacity-50"
+            >
+              {deleting ? "Đang xoá…" : "Xoá"}
+            </button>
+          )}
           <button type="button" onClick={onClose} aria-label="Đóng" className="flex size-11 items-center justify-center">
             <CloseIcon size={22} />
           </button>

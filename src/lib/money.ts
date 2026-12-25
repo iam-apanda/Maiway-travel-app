@@ -1,4 +1,4 @@
-import type { Expense, ExpenseCategory, Member } from "./types";
+import type { Expense, ExpenseCategory, Member, Trip } from "./types";
 
 /** Spending categories in display order ("settle" is not spending). */
 export const SPEND_CATEGORIES: Exclude<ExpenseCategory, "settle">[] = ["stay", "food", "transport", "other"];
@@ -44,6 +44,14 @@ export function parseVnd(text: string): number {
   }
   const digits = t.replace(/[.,]/g, "");
   return /^\d+$/.test(digits) ? Number(digits) : NaN;
+}
+
+/** A repayment's title is built from its members, so everyone sees "Mình" for themselves only. */
+export function expenseTitle(trip: Trip, e: Expense): string {
+  const name = (id?: string) => trip.members.find((m) => m.id === id)?.name;
+  const from = name(e.paidBy);
+  const to = name(e.splitAmong[0]);
+  return e.category === "settle" && from && to ? `${from} trả ${to}` : e.title;
 }
 
 export const isSpending = (e: Expense) => e.category !== "settle";

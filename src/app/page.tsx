@@ -18,7 +18,8 @@ import { formatVndShort, totalSpent } from "@/lib/money";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { DESTINATION_SHORT, destinationType } from "@/lib/destination";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
-import { useTrips } from "@/lib/store";
+import { cancelJoin } from "@/lib/sharing";
+import { useSharing, useTrips } from "@/lib/store";
 import { TRAVEL_TYPE_LABEL } from "@/lib/templates";
 import type { Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
@@ -199,6 +200,33 @@ function SettingsLink({ className = "" }: { className?: string }) {
   );
 }
 
+/** Trips this user asked to join and is waiting to be let into. */
+function PendingJoins() {
+  const mine = useSharing().requests.filter((r) => r.mine);
+  if (mine.length === 0) return null;
+  return (
+    <ul className="mb-[18px] flex flex-col gap-2.5">
+      {mine.map((r) => (
+        <li key={r.id} className="card flex items-center justify-between gap-3 rounded-[20px] py-2.5 pr-2 pl-4">
+          <span className="min-w-0">
+            <b className="block truncate">{r.tripName}</b>
+            <span className="text-[13px] text-muted">Đang chờ chủ chuyến duyệt</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm(`Huỷ yêu cầu vào chuyến ${r.tripName}?`)) void cancelJoin(r.id);
+            }}
+            className="min-h-11 shrink-0 px-3 text-sm font-semibold text-muted"
+          >
+            Huỷ
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /* ---------- page ---------- */
 
 export default function Home() {
@@ -236,6 +264,7 @@ export default function Home() {
           <TripOverview
             trip={focus}
             now={now}
+            notifications={<NotificationsButton trips={trips ?? []} now={now} />}
             sidebarFooter={
               <div className="flex flex-col gap-1.5">
                 <Link
@@ -248,6 +277,7 @@ export default function Home() {
               </div>
             }
           >
+            <PendingJoins />
             {(others.length > 0 || past.length > 0) && (
               <div className="grid grid-cols-2 gap-5">
                 {others.length > 0 && (
@@ -291,6 +321,7 @@ export default function Home() {
           {trips && trips.length > 0 && <SearchField value={query} onChange={setQuery} />}
         </header>
 
+        <PendingJoins />
         {trips === null ? (
           <p className="text-muted">Đang tải…</p>
         ) : searching ? (

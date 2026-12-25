@@ -8,15 +8,18 @@ import { PhotosTab } from "@/components/PhotosTab";
 import { ChevronLeft, MapIcon, PencilIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
 import { MembersCard } from "@/components/MembersCard";
+import { SharingCard, ViewOnlyBar } from "@/components/SharingCard";
+import { TaskAssignee, AssigneeSelect } from "@/components/TaskAssignee";
 import { TransportForm } from "@/components/TransportForm";
 import { TripEditForm } from "@/components/TripEditForm";
-import { Check, Field, Progress, circleButtonClass, inputClass, primaryButtonClass } from "@/components/ui";
+import { Check, Chip, Field, Progress, circleButtonClass, inputClass, primaryButtonClass } from "@/components/ui";
 import { formatDate, formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { isOngoing, tripDays } from "@/lib/itinerary";
 import { exactTemplate, removePackingTemplate, savePackingTemplate, usePackingTemplates } from "@/lib/packingTemplates";
 import { placeUrl } from "@/lib/maps";
 import {
   addPackingItem,
+  addSuggestedPacking,
   addTask,
   addTransport,
   deleteTrip,
@@ -26,6 +29,7 @@ import {
   setPackingDone,
   setTaskDone,
   updateTransport,
+  useSharing,
   useTrip,
 } from "@/lib/store";
 import {
@@ -96,6 +100,7 @@ export default function TripView() {
       </div>
     );
 
+  const owner = trip.role === "owner";
   const tasksLeft = trip.tasks.filter((t) => !t.done).length;
   const packLeft = trip.packing.filter((p) => !p.done).length;
   const days = tripDays(trip.startDate, trip.endDate);
@@ -111,7 +116,8 @@ export default function TripView() {
           <button
             type="button"
             onClick={() => setEditing(true)}
-            title="Sửa chuyến đi"
+            disabled={!owner}
+            title={owner ? "Sửa chuyến đi" : undefined}
             className="min-w-0 flex-1 rounded-xl text-left"
           >
             <h1 className="truncate text-lg font-bold">{trip.name}</h1>
@@ -121,14 +127,16 @@ export default function TripView() {
               {trip.members.length > 1 && ` · ${trip.members.length} người`}
             </p>
           </button>
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            aria-label="Sửa chuyến đi"
-            className={`${circleButtonClass} text-accent`}
-          >
-            <PencilIcon />
-          </button>
+          {owner && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label="Sửa chuyến đi"
+              className={`${circleButtonClass} text-accent`}
+            >
+              <PencilIcon />
+            </button>
+          )}
           {trip.destination ? (
             <a
               href={placeUrl(trip.destination)}
@@ -156,7 +164,7 @@ export default function TripView() {
         )}
       </header>
 
-      {editing && (
+      {owner && editing && (
         <div className="mb-4">
           <TripEditForm trip={trip} onDone={() => setEditing(false)} />
         </div>
@@ -202,6 +210,7 @@ export default function TripView() {
         </div>
       </nav>
 
+      {(tab === "tasks" || tab === "plan" || tab === "money") && <ViewOnlyBar trip={trip} />}
       {tab === "tasks" && <TasksTab trip={trip} />}
       {tab === "plan" && <ItineraryTab trip={trip} />}
       {tab === "money" && <ExpensesTab trip={trip} />}
@@ -217,13 +226,15 @@ export default function TripView() {
 function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
   const [open, setOpen] = useState(false);
   const overdue = !task.done && !!task.dueAt && now > 0 && parseLocal(task.dueAt).getTime() < now;
+  const canEdit = trip.role !== "member";
+  const mine = trip.members.some((m) => m.isMe && m.id === task.assigneeId);
   const toggle = () => setTaskDone(trip.id, task.id, !task.done);
   const remove = () => removeTask(trip.id, task.id);
 
   return (
     <li className="rounded-[20px] card p-3.5">
       <div className="flex gap-3">
-        <Check checked={task.done} onChange={toggle} label={task.text} />
+        <Check checked={task.done} onChange={toggle} label={task.text} disabled={!canEdit && !mine} />
         <div className="min-w-0 flex-1">
           <p className={task.done ? "text-muted line-through" : "font-medium"}>{task.text}</p>
           {task.dueAt && (
@@ -232,6 +243,7 @@ function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
               {!task.done && now > 0 && ` · ${formatRelative(task.dueAt, now)}`}
             </p>
           )}
+          <TaskAssignee trip={trip} task={task} now={now} />
           {task.details && task.details.length > 0 && (
             <button type="button" onClick={() => setOpen(!open)} className="-mb-2 inline-flex min-h-11 items-center text-[13px] font-medium text-accent">
               {open ? "Ẩn lưu ý" : `Xem ${task.details.length} lưu ý`}
@@ -245,7 +257,7 @@ function TaskRow({ trip, task, now }: { trip: Trip; task: Task; now: number }) {
             </ul>
           )}
         </div>
-        {!task.transportId && (
+        {canEdit && !task.transportId && (
           <button type="button" onClick={remove} aria-label="Xoá việc" className="-mt-2.5 -mr-2 flex size-11 shrink-0 items-center justify-center self-start text-xl text-muted">
             ×
           </button>
@@ -259,6 +271,7 @@ function TasksTab({ trip }: { trip: Trip }) {
   const now = useNow();
   const [text, setText] = useState("");
   const [dueAt, setDueAt] = useState("");
+  const [assigneeId, setAssigneeId] = useState<string>();
 
   const sorted = [...trip.tasks].sort((a, b) =>
     (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999"),
@@ -269,9 +282,10 @@ function TasksTab({ trip }: { trip: Trip }) {
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
-    addTask(trip.id, { text: text.trim(), dueAt: dueAt || undefined });
+    addTask(trip.id, { text: text.trim(), dueAt: dueAt || undefined, assigneeId });
     setText("");
     setDueAt("");
+    setAssigneeId(undefined);
   };
 
   return (
@@ -289,17 +303,24 @@ function TasksTab({ trip }: { trip: Trip }) {
         </ul>
       )}
 
-      <form onSubmit={add} className="space-y-3 rounded-2xl border border-dashed border-line p-4">
-        <Field label="Thêm việc cần làm">
-          <input className={inputClass} value={text} onChange={(e) => setText(e.target.value)} placeholder="Đổi tiền, mua SIM…" />
-        </Field>
-        <Field label="Nhắc lúc (không bắt buộc)">
-          <input type="datetime-local" className={inputClass} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
-        </Field>
-        <button type="submit" className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold">
-          Thêm
-        </button>
-      </form>
+      {trip.role !== "member" && (
+        <form onSubmit={add} className="space-y-3 rounded-2xl border border-dashed border-line p-4">
+          <Field label="Thêm việc cần làm">
+            <input className={inputClass} value={text} onChange={(e) => setText(e.target.value)} placeholder="Đổi tiền, mua SIM…" />
+          </Field>
+          <Field label="Nhắc lúc (không bắt buộc)">
+            <input type="datetime-local" className={inputClass} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+          </Field>
+          {trip.members.length > 1 && (
+            <Field label="Người phụ trách (không bắt buộc)">
+              <AssigneeSelect members={trip.members} value={assigneeId} onChange={setAssigneeId} className={inputClass} />
+            </Field>
+          )}
+          <button type="submit" className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold">
+            Thêm
+          </button>
+        </form>
+      )}
 
       {done.length > 0 && (
         <section>
@@ -320,28 +341,63 @@ function TasksTab({ trip }: { trip: Trip }) {
 function PackingTab({ trip }: { trip: Trip }) {
   const [text, setText] = useState("");
   const [category, setCategory] = useState<PackingCategory>("other");
-  const doneCount = trip.packing.filter((p) => p.done).length;
+  const [shared, setShared] = useState(false);
+  const sharingReady = useSharing().ready;
+  // Someone travelling alone has just the one list.
+  const twoLists = sharingReady && (trip.travelType !== "solo" || trip.packing.some((p) => p.shared));
+  const showShared = twoLists && shared;
+  const list = trip.packing.filter((p) => !!p.shared === showShared);
+  const doneCount = list.filter((p) => p.done).length;
 
   const toggle = (item: PackingItem) => setPackingDone(trip.id, item.id, !item.done);
   const remove = (itemId: string) => removePackingItem(trip.id, itemId);
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
-    addPackingItem(trip.id, { text: text.trim(), category });
+    addPackingItem(trip.id, { text: text.trim(), category, shared: showShared });
     setText("");
   };
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="mb-1.5 text-sm text-muted">
-          Đã chuẩn bị {doneCount}/{trip.packing.length} món
-        </p>
-        <Progress done={doneCount} total={trip.packing.length} />
-      </div>
+      {twoLists && (
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <Chip selected={!shared} onClick={() => setShared(false)}>
+              Đồ của mình
+            </Chip>
+            <Chip selected={shared} onClick={() => setShared(true)}>
+              Đồ chung ({trip.packing.filter((p) => p.shared).length})
+            </Chip>
+          </div>
+          <p className="text-xs text-muted">
+            {shared
+              ? "Cả nhóm cùng thấy, thêm và đánh dấu được, ví dụ thuốc, sạc, loa."
+              : "Chỉ mình bạn thấy danh sách này."}
+          </p>
+        </div>
+      )}
+
+      {list.length > 0 ? (
+        <div>
+          <p className="mb-1.5 text-sm text-muted">
+            Đã chuẩn bị {doneCount}/{list.length} món
+          </p>
+          <Progress done={doneCount} total={list.length} />
+        </div>
+      ) : showShared ? (
+        <p className="glass rounded-[20px] p-5 text-center text-sm text-muted">Chưa có đồ chung nào.</p>
+      ) : (
+        <div className="card space-y-3 rounded-[20px] p-4 text-center">
+          <p className="text-sm text-muted">Bạn chưa có danh sách đồ cho chuyến này.</p>
+          <button type="button" onClick={() => addSuggestedPacking(trip.id)} className={primaryButtonClass}>
+            Dùng danh sách gợi ý
+          </button>
+        </div>
+      )}
 
       {CATEGORY_ORDER.map((cat) => {
-        const items = trip.packing.filter((p) => p.category === cat);
+        const items = list.filter((p) => p.category === cat);
         if (items.length === 0) return null;
         return (
           <section key={cat}>
@@ -364,7 +420,7 @@ function PackingTab({ trip }: { trip: Trip }) {
       })}
 
       <form onSubmit={add} className="space-y-3 rounded-2xl border border-dashed border-line p-4">
-        <Field label="Thêm đồ cần mang">
+        <Field label={showShared ? "Thêm đồ chung" : "Thêm đồ cần mang"}>
           <input className={inputClass} value={text} onChange={(e) => setText(e.target.value)} placeholder="Máy ảnh, kính bơi…" />
         </Field>
         <Field label="Nhóm">
@@ -381,14 +437,14 @@ function PackingTab({ trip }: { trip: Trip }) {
         </button>
       </form>
 
-      <SavePackingCard trip={trip} />
+      {!showShared && <SavePackingCard trip={trip} items={list} />}
     </div>
   );
 }
 
 
 /** Saves this trip's packing list as the user's own list for trips of the same kinds. */
-function SavePackingCard({ trip }: { trip: Trip }) {
+function SavePackingCard({ trip, items }: { trip: Trip; items: PackingItem[] }) {
   const templates = usePackingTemplates();
   const saved = exactTemplate(templates, trip.tags);
   const [busy, setBusy] = useState(false);
@@ -416,8 +472,8 @@ function SavePackingCard({ trip }: { trip: Trip }) {
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={busy || templates === null || trip.packing.length === 0}
-          onClick={() => run(() => savePackingTemplate(trip.tags, trip.packing), "Đã lưu danh sách đồ.")}
+          disabled={busy || templates === null || items.length === 0}
+          onClick={() => run(() => savePackingTemplate(trip.tags, items), "Đã lưu danh sách đồ.")}
           className={`${primaryButtonClass} flex-1`}
         >
           {saved ? "Cập nhật danh sách đã lưu" : "Lưu làm danh sách của tôi"}
@@ -449,6 +505,7 @@ function SavePackingCard({ trip }: { trip: Trip }) {
 
 function InfoTab({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
   const router = useRouter();
+  const owner = trip.role === "owner";
   const [adding, setAdding] = useState(false);
   const [editingLeg, setEditingLeg] = useState<string | null>(null);
   const legs = [...trip.transports].sort((a, b) => a.departAt.localeCompare(b.departAt));
@@ -465,17 +522,19 @@ function InfoTab({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
               {formatShortRange(trip.startDate, trip.endDate)} · {days} ngày
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onEdit();
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] bg-brand/15 px-3.5 text-sm font-semibold text-accent"
-          >
-            <PencilIcon size={16} />
-            Sửa
-          </button>
+          {owner && (
+            <button
+              type="button"
+              onClick={() => {
+                onEdit();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] bg-brand/15 px-3.5 text-sm font-semibold text-accent"
+            >
+              <PencilIcon size={16} />
+              Sửa
+            </button>
+          )}
         </div>
         <p className="text-sm">
           <span className="text-muted">Đi cùng: </span>
@@ -494,7 +553,7 @@ function InfoTab({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
         {legs.length === 0 && <p className="mb-3 text-sm text-muted">Chưa có chặng nào.</p>}
         <ul className="mb-3 space-y-2">
           {legs.map((t) =>
-            editingLeg === t.id ? (
+            owner && editingLeg === t.id ? (
               <li key={t.id}>
                 <TransportForm
                   defaultDate={trip.startDate}
@@ -512,29 +571,31 @@ function InfoTab({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
                   <b>{MODE_LABEL[t.mode]}</b> {[t.from, t.to].filter(Boolean).join(" → ")}
                   <span className="block text-sm text-muted">{formatDateTime(t.departAt)}</span>
                 </span>
-                <span className="flex shrink-0">
-                  <button
-                    type="button"
-                    className="min-h-11 px-3 text-sm font-semibold text-accent"
-                    onClick={() => setEditingLeg(t.id)}
-                  >
-                    Sửa
-                  </button>
-                  <button
-                    type="button"
-                    className="min-h-11 px-3 text-sm text-danger"
-                    onClick={() => {
-                      if (confirm("Xoá chặng này và các nhắc việc đi kèm?")) removeTransport(trip.id, t.id);
-                    }}
-                  >
-                    Xoá
-                  </button>
-                </span>
+                {owner && (
+                  <span className="flex shrink-0">
+                    <button
+                      type="button"
+                      className="min-h-11 px-3 text-sm font-semibold text-accent"
+                      onClick={() => setEditingLeg(t.id)}
+                    >
+                      Sửa
+                    </button>
+                    <button
+                      type="button"
+                      className="min-h-11 px-3 text-sm text-danger"
+                      onClick={() => {
+                        if (confirm("Xoá chặng này và các nhắc việc đi kèm?")) removeTransport(trip.id, t.id);
+                      }}
+                    >
+                      Xoá
+                    </button>
+                  </span>
+                )}
               </li>
             ),
           )}
         </ul>
-        {adding ? (
+        {!owner ? null : adding ? (
           <TransportForm
             defaultDate={trip.startDate}
             onAdd={(t) => {
@@ -556,18 +617,24 @@ function InfoTab({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
 
       <MembersCard trip={trip} />
 
-      <button
-        type="button"
-        className="w-full rounded-2xl border border-danger/40 py-3 font-medium text-danger"
-        onClick={() => {
-          if (confirm(`Xoá chuyến "${trip.name}"? Không thể hoàn tác.`)) {
-            deleteTrip(trip.id);
-            router.push("/");
-          }
-        }}
-      >
-        Xoá chuyến đi
-      </button>
+      <SharingCard trip={trip} />
+
+      {owner && (
+        <button
+          type="button"
+          className="w-full rounded-2xl border border-danger/40 py-3 font-medium text-danger"
+          onClick={() => {
+            const others = trip.members.filter((m) => m.hasAccount && !m.isMe).length;
+            const warning = others ? ` ${others} người đang dùng chung cũng mất chuyến này.` : "";
+            if (confirm(`Xoá chuyến "${trip.name}"?${warning} Không thể hoàn tác.`)) {
+              deleteTrip(trip.id);
+              router.push("/");
+            }
+          }}
+        >
+          Xoá chuyến đi
+        </button>
+      )}
     </div>
   );
 }

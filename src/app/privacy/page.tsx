@@ -24,6 +24,14 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section>
+        <h2>Khi bạn dùng chung chuyến đi</h2>
+        <ul>
+          <li>Người mở link mời và đăng nhập sẽ thấy tên chuyến, điểm đến, ngày đi và tên các thành viên.</li>
+          <li>Khi bạn xin gia nhập, chủ chuyến thấy tên và email của bạn để duyệt.</li>
+          <li>Người đã được duyệt thấy lịch trình, chi phí, việc cần làm, đồ chung và ảnh của chuyến. Danh sách đồ riêng chỉ bạn thấy.</li>
+        </ul>
+      </section>
+      <section>
         <h2>Lưu ở đâu</h2>
         <ul>
           <li>Supabase lưu tài khoản, chuyến đi và ảnh. Ảnh chỉ mở được qua link tạm thời có thời hạn.</li>
@@ -58,6 +66,14 @@ export default function PrivacyPage() {
             notes, names of travel companions, budgets, expenses, and journal photos with the time they were taken. GPS
             location is removed from photos on your device before upload. This data is used only to run the app. We do not
             sell it, show ads or use behavioural tracking.
+          </p>
+        </section>
+        <section>
+          <h2>Shared trips</h2>
+          <p>
+            Anyone who opens an invite link and signs in sees the trip&apos;s name, destination, dates and member names. When
+            you ask to join, the trip&apos;s owner sees your name and email. Approved members see the trip&apos;s itinerary,
+            expenses, tasks, shared packing list and photos. Your personal packing list is visible only to you.
           </p>
         </section>
         <section>

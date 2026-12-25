@@ -65,12 +65,15 @@ export function TripOverview({
   trip,
   now,
   sidebarFooter,
+  notifications,
   children,
 }: {
   trip: Trip;
   now: number;
   /** Bottom of the sidebar, e.g. the sign-out button */
   sidebarFooter?: ReactNode;
+  /** The notifications bell */
+  notifications?: ReactNode;
   /** Shown under the overview, e.g. the other trips */
   children?: ReactNode;
 }) {
@@ -113,25 +116,32 @@ export function TripOverview({
             <div className="flex flex-wrap items-center justify-between gap-3 px-1.5 pt-1 text-white">
               <span className="rounded-lg bg-black/15 px-2.5 py-1 text-xs font-semibold">{status}</span>
               <div className="flex flex-wrap gap-2">
-                <Link
-                  href={`/trips/${trip.id}?tab=info&edit=1`}
-                  className="flex h-11 items-center border border-white/60 transition hover:bg-white/15 focus-visible:outline-white gap-1.5 rounded-[14px] px-3.5 text-sm font-semibold"
-                >
-                  <PencilIcon size={16} />
-                  Sửa chuyến đi
-                </Link>
-                <Link
-                  href={`/trips/${trip.id}?tab=money`}
-                  className="flex h-11 items-center border border-white/60 transition hover:bg-white/15 focus-visible:outline-white rounded-[14px] px-3.5 text-sm font-semibold"
-                >
-                  Thêm khoản chi
-                </Link>
-                <Link
-                  href={`/trips/${trip.id}?tab=plan`}
-                  className="flex h-11 items-center rounded-[14px] bg-white px-3.5 text-sm font-bold text-fg transition hover:bg-white/90 focus-visible:outline-white"
-                >
-                  + Thêm hoạt động
-                </Link>
+                {trip.role === "owner" && (
+                  <Link
+                    href={`/trips/${trip.id}?tab=info&edit=1`}
+                    className="flex h-11 items-center border border-white/60 transition hover:bg-white/15 focus-visible:outline-white gap-1.5 rounded-[14px] px-3.5 text-sm font-semibold"
+                  >
+                    <PencilIcon size={16} />
+                    Sửa chuyến đi
+                  </Link>
+                )}
+                {trip.role !== "member" && (
+                  <>
+                    <Link
+                      href={`/trips/${trip.id}?tab=money`}
+                      className="flex h-11 items-center border border-white/60 transition hover:bg-white/15 focus-visible:outline-white rounded-[14px] px-3.5 text-sm font-semibold"
+                    >
+                      Thêm khoản chi
+                    </Link>
+                    <Link
+                      href={`/trips/${trip.id}?tab=plan`}
+                      className="flex h-11 items-center rounded-[14px] bg-white px-3.5 text-sm font-bold text-fg transition hover:bg-white/90 focus-visible:outline-white"
+                    >
+                      + Thêm hoạt động
+                    </Link>
+                  </>
+                )}
+                {notifications}
               </div>
             </div>
             {/* The whole panel opens the itinerary, where every activity can be edited. */}
@@ -144,7 +154,7 @@ export function TripOverview({
                   {trip.destination || trip.name} · {formatShortRange(trip.startDate, trip.endDate)}
                 </h1>
                 <span className="mt-1.5 flex shrink-0 items-center gap-1 rounded-lg bg-brand/15 px-2.5 py-1 text-[13px] font-semibold text-accent">
-                  Xem &amp; sửa lịch trình
+                  {trip.role === "member" ? "Xem lịch trình" : "Xem & sửa lịch trình"}
                   <ChevronRight size={14} />
                 </span>
               </div>

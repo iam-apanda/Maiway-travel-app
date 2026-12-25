@@ -109,10 +109,12 @@ export function Check({
   checked,
   onChange,
   label,
+  disabled,
 }: {
   checked: boolean;
   onChange: () => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -121,6 +123,7 @@ export function Check({
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
+      disabled={disabled}
       className={`relative mt-0.5 flex size-6 shrink-0 before:absolute before:-inset-3 before:content-[''] items-center justify-center rounded-lg border-2 transition-colors ${
         checked ? "border-brand bg-brand text-on-brand" : "border-line bg-card"
       }`}

@@ -49,6 +49,12 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** Forget the lists when the signed-in user changes. */
+export function resetPackingTemplates() {
+  cache = null;
+  loading = false;
+}
+
 /** Saved lists, or null while loading. */
 export function usePackingTemplates(): SavedPacking[] | null {
   return useSyncExternalStore(subscribe, () => cache, () => null);

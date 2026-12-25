@@ -1,6 +1,7 @@
 import { formatRelative, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries } from "@/lib/itinerary";
 import { formatVnd, totalSpent } from "@/lib/money";
+import type { Notice, NoticeKind, Sharing } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
 const HOUR = 3_600_000;
@@ -17,6 +18,75 @@ export interface TripAlert {
   href: string;
   /** Sort key: when it happens (or happened) */
   at: number;
+  /** Replaces the tone's usual tag text */
+  label?: string;
+  /** Set for something that happened to the user; opening it clears it */
+  noticeId?: string;
+}
+
+const NOTICE_TEXT: Record<NoticeKind, (trip: string, n: Notice) => [title: string, detail: string]> = {
+  join_approved: (t) => [`Bạn đã vào chuyến ${t}`, "Chủ chuyến đã duyệt yêu cầu của bạn"],
+  join_rejected: (t) => [`Yêu cầu vào chuyến ${t} bị từ chối`, "Hãy liên hệ chủ chuyến nếu có nhầm lẫn"],
+  edit_granted: (t) => [`Bạn được sửa chuyến ${t}`, "Lịch trình, chi phí và việc cần làm"],
+  edit_declined: (t) => [`Chưa được sửa chuyến ${t}`, "Chủ chuyến từ chối yêu cầu; bạn vẫn xem được chuyến"],
+  edit_revoked: (t) => [`Bạn không còn quyền sửa chuyến ${t}`, "Bạn vẫn xem được chuyến và thêm ảnh"],
+  removed: (t) => [`Bạn không còn trong chuyến ${t}`, "Chủ chuyến đã xoá bạn khỏi chuyến"],
+  task_assigned: (t, n) => [`Bạn phụ trách: ${n.detail}`, `${n.actor ?? "Chủ chuyến"} giao cho bạn · ${t}`],
+  task_nudge: (t, n) => [`${n.actor ?? "Có người"} giục bạn: ${n.detail}`, t],
+};
+
+export const isTaskNotice = (n: Notice) => n.kind === "task_assigned" || n.kind === "task_nudge";
+
+/** Requests waiting for this user's answer, then what others did that affects them. */
+export function sharingAlerts(sharing: Sharing, trips: Trip[]): TripAlert[] {
+  const ask = { tone: "sun" as const, label: "Chờ duyệt", at: 0 };
+  return [
+    ...sharing.requests
+      .filter((r) => !r.mine)
+      .map((r) => ({
+        ...ask,
+        id: r.id,
+        title: `${r.name} xin vào chuyến ${r.tripName}`,
+        detail: r.email,
+        href: `/trips/${r.tripId}?tab=info`,
+      })),
+    ...trips
+      .filter((t) => t.role === "owner")
+      .flatMap((t) =>
+        t.members
+          .filter((m) => m.wantsEdit)
+          .map((m) => ({
+            ...ask,
+            id: `${m.id}-edit`,
+            title: `${m.name} xin quyền sửa`,
+            detail: t.destination || t.name,
+            href: `/trips/${t.id}?tab=info`,
+          })),
+      ),
+    ...sharing.notices
+      // Newest first: only the latest news about your place in a trip still holds.
+      .filter(
+        (n, i, all) =>
+          n.kind in NOTICE_TEXT &&
+          (isTaskNotice(n) || all.findIndex((x) => x.tripId === n.tripId && !isTaskNotice(x)) === i),
+      )
+      .map((n) => {
+        const [title, detail] = NOTICE_TEXT[n.kind](n.tripName, n);
+        const nudge = n.kind === "task_nudge";
+        const tab = isTaskNotice(n) ? "?tab=tasks" : "";
+        const inTrip = trips.some((t) => t.id === n.tripId);
+        return {
+          id: n.id,
+          noticeId: n.id,
+          tone: nudge ? ("sun" as const) : ("aqua" as const),
+          label: nudge ? "Giục" : "Mới",
+          at: 0,
+          title,
+          detail,
+          href: inTrip ? `/trips/${n.tripId}${tab}` : "/",
+        };
+      }),
+  ];
 }
 
 /**

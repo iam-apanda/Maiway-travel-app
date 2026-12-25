@@ -130,7 +130,7 @@ function DeleteAccount() {
       <div>
         <h2 className="font-bold text-danger">Xoá tài khoản</h2>
         <p className="mt-1 text-sm">
-          Mọi chuyến đi, chi phí và ảnh của bạn sẽ bị xoá khỏi máy chủ và máy này. Không thể khôi phục.
+          Mọi chuyến đi, chi phí và ảnh của bạn, kể cả ảnh bạn thêm vào chuyến của người khác, sẽ bị xoá khỏi máy chủ và máy này. Không thể khôi phục.
         </p>
       </div>
       <Field label={`Gõ ${CONFIRM_WORD} để xác nhận`}>
