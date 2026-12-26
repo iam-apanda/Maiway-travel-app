@@ -60,6 +60,9 @@ export type NoticeKind =
   | "edit_declined"
   | "edit_revoked"
   | "removed"
+  | "owner_received"
+  | "member_left"
+  | "photo_deleted"
   | "task_assigned"
   | "task_nudge";
 
@@ -68,7 +71,7 @@ export interface Notice {
   tripId: string;
   tripName: string;
   kind: NoticeKind;
-  /** The task's text, for news about a task */
+  /** The task's text, or how many photos were deleted */
   detail?: string;
   /** Who did it, as named in the trip */
   actor?: string;

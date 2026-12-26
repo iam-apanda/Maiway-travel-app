@@ -1,14 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field, Tag, inputClass, primaryButtonClass } from "@/components/ui";
 import {
   SHARING_NOT_SET_UP,
   answerJoin,
   createInvite,
+  leaveTrip,
   removeAccount,
   requestEdit,
   setMemberEdit,
+  transferTrip,
   turnOffInvite,
 } from "@/lib/sharing";
 import { SELF_NAME, useSharing } from "@/lib/store";
@@ -38,6 +41,7 @@ function useAction() {
 
 /** People using this trip with their own account: requests, rights and the invite link. */
 export function SharingCard({ trip }: { trip: Trip }) {
+  const router = useRouter();
   const sharing = useSharing();
   const { busy, error, run } = useAction();
   const owner = trip.role === "owner";
@@ -109,6 +113,21 @@ export function SharingCard({ trip }: { trip: Trip }) {
                       onClick={() => {
                         if (
                           confirm(
+                            `Trao quyền chủ chuyến cho ${m.name}? Có hiệu lực ngay và chỉ ${m.name} mới trao lại được cho bạn. Bạn vẫn sửa được lịch trình, chi phí và việc. Link mời hiện tại sẽ bị tắt.`,
+                          )
+                        )
+                          void run(() => transferTrip(trip.id, m.id));
+                      }}
+                      className={`${smallButton} text-accent`}
+                    >
+                      Trao quyền chủ chuyến
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          confirm(
                             `Xoá ${m.name} khỏi chuyến? ${m.name} sẽ không xem được chuyến này nữa và danh sách đồ riêng của họ bị xoá. Các khoản chi và ảnh vẫn được giữ.`,
                           )
                         )
@@ -126,7 +145,27 @@ export function SharingCard({ trip }: { trip: Trip }) {
         </ul>
       )}
 
+      {owner && people.length > 1 && (
+        <p className="text-sm text-muted">Muốn rời chuyến? Hãy trao quyền chủ chuyến cho một người ở trên trước.</p>
+      )}
       {owner && <InviteLink trip={trip} />}
+      {!owner && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (
+              confirm(
+                `Rời chuyến "${trip.name}"? Bạn sẽ không xem được chuyến này nữa và danh sách đồ riêng của bạn bị xoá. Các khoản chi và ảnh bạn đã thêm vẫn được giữ. Muốn xoá ảnh của mình, hãy xoá trước khi rời.`,
+              )
+            )
+              void run(() => leaveTrip(trip.id, () => router.push("/")));
+          }}
+          className="w-full rounded-2xl border border-danger/40 py-3 font-medium text-danger disabled:opacity-60"
+        >
+          Rời chuyến
+        </button>
+      )}
       {error && (
         <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
           {error}

@@ -204,6 +204,7 @@ function Journal({ trip }: { trip: Trip }) {
           onIndex={setOpen}
           onClose={() => setOpen(null)}
           canDelete={(p) => trip.role === "owner" || p.uploadedBy === userId}
+          isMine={(p) => p.uploadedBy === userId}
           onDeleted={(id) => {
             const rest = photos.filter((p) => p.id !== id);
             setLoad({ kind: "ready", photos: rest });
@@ -221,6 +222,7 @@ function Viewer({
   onIndex,
   onClose,
   canDelete,
+  isMine,
   onDeleted,
 }: {
   photos: Photo[];
@@ -229,6 +231,7 @@ function Viewer({
   onClose: () => void;
   /** Your own photos, or any photo for the trip's owner */
   canDelete: (photo: Photo) => boolean;
+  isMine: (photo: Photo) => boolean;
   onDeleted: (id: string) => void;
 }) {
   const photo = photos[index];
@@ -258,7 +261,8 @@ function Viewer({
   }, [onClose, onIndex, index, photos.length]);
 
   const remove = async () => {
-    if (!confirm("Xoá ảnh này? Không khôi phục được.")) return;
+    const notice = isMine(photo) ? "" : " Nếu người thêm ảnh còn trong chuyến, họ sẽ nhận được thông báo.";
+    if (!confirm(`Xoá ảnh này? Không khôi phục được.${notice}`)) return;
     setDeleting(true);
     try {
       await deletePhoto(photo);

@@ -9,8 +9,9 @@ data collection, a third-party SDK or analytics is added.
 | Trips, legs, itinerary, tasks, packing lists, notes | App features | Supabase Postgres | Trip or account deleted |
 | Companion names (typed by the user) | Splitting costs | Supabase Postgres | Member, trip or account deleted |
 | Budget and expenses | App features | Supabase Postgres | Expense, trip or account deleted |
-| Photos and time taken (GPS removed on the device) | Photo journal | Supabase Storage, private bucket `trip-photos` | Photo, trip or account deleted |
+| Photos and time taken (GPS removed on the device) | Photo journal | Supabase Storage, private bucket `trip-photos` | Photo, trip or account deleted (kept when the person leaves the trip) |
 | Join requests (name, email; seen by the trip's owner) | Approving who joins a trip | Supabase Postgres | Request answered or cancelled, trip or account deleted |
+| Notices (trip, task text, who did it) | Telling members what changed | Supabase Postgres | Notice opened, trip or account deleted |
 | Saved packing lists | App features | Supabase Postgres | List or account deleted |
 | Copy of trips and unsent changes | Offline use | Device, IndexedDB `maiway` | Sign-out or account deleted |
 | Session | Staying signed in | Device, cookies | Sign-out or account deleted |

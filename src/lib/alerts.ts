@@ -31,11 +31,26 @@ const NOTICE_TEXT: Record<NoticeKind, (trip: string, n: Notice) => [title: strin
   edit_declined: (t) => [`Chưa được sửa chuyến ${t}`, "Chủ chuyến từ chối yêu cầu; bạn vẫn xem được chuyến"],
   edit_revoked: (t) => [`Bạn không còn quyền sửa chuyến ${t}`, "Bạn vẫn xem được chuyến và thêm ảnh"],
   removed: (t) => [`Bạn không còn trong chuyến ${t}`, "Chủ chuyến đã xoá bạn khỏi chuyến"],
+  owner_received: (t, n) => [`Bạn là chủ chuyến ${t}`, `${n.actor ?? "Chủ chuyến trước"} đã trao quyền cho bạn`],
+  member_left: (t, n) => [`${n.actor ?? "Một người"} đã rời chuyến ${t}`, "Các khoản chi và ảnh của họ vẫn được giữ"],
+  photo_deleted: (t, n) => [
+    n.detail === "1" ? "Ảnh của bạn đã được xoá bởi chủ chuyến" : `${n.detail} ảnh của bạn đã được xoá bởi chủ chuyến`,
+    t,
+  ],
   task_assigned: (t, n) => [`Bạn phụ trách: ${n.detail}`, `${n.actor ?? "Chủ chuyến"} giao cho bạn · ${t}`],
   task_nudge: (t, n) => [`${n.actor ?? "Có người"} giục bạn: ${n.detail}`, t],
 };
 
-export const isTaskNotice = (n: Notice) => n.kind === "task_assigned" || n.kind === "task_nudge";
+/** The trip tab a notice opens; the others are about your place in the trip. */
+const NOTICE_TAB: Partial<Record<NoticeKind, string>> = {
+  task_assigned: "tasks",
+  task_nudge: "tasks",
+  photo_deleted: "photos",
+  member_left: "info",
+};
+
+/** News about your own place in a trip: only the latest still holds. */
+export const isPlaceNotice = (n: Notice) => !(n.kind in NOTICE_TAB);
 
 /** Requests waiting for this user's answer, then what others did that affects them. */
 export function sharingAlerts(sharing: Sharing, trips: Trip[]): TripAlert[] {
@@ -68,12 +83,12 @@ export function sharingAlerts(sharing: Sharing, trips: Trip[]): TripAlert[] {
       .filter(
         (n, i, all) =>
           n.kind in NOTICE_TEXT &&
-          (isTaskNotice(n) || all.findIndex((x) => x.tripId === n.tripId && !isTaskNotice(x)) === i),
+          (!isPlaceNotice(n) || all.findIndex((x) => x.tripId === n.tripId && isPlaceNotice(x)) === i),
       )
       .map((n) => {
         const [title, detail] = NOTICE_TEXT[n.kind](n.tripName, n);
         const nudge = n.kind === "task_nudge";
-        const tab = isTaskNotice(n) ? "?tab=tasks" : "";
+        const tab = NOTICE_TAB[n.kind] ? `?tab=${NOTICE_TAB[n.kind]}` : "";
         const inTrip = trips.some((t) => t.id === n.tripId);
         return {
           id: n.id,

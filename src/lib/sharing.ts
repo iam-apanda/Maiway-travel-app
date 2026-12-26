@@ -2,11 +2,11 @@
 
 /**
  * Invites, join requests and member rights. Every action runs a database
- * function from supabase/007_sharing.sql, which checks who is asking; the
+ * function from supabase/007_sharing.sql or later, which checks who is asking; the
  * trips are then read again. Each action returns an error message or null.
  */
 import { createClient } from "@/utils/supabase/client";
-import { isTaskNotice } from "./alerts";
+import { isPlaceNotice } from "./alerts";
 import { type Notice, patchSharing, refresh } from "./store";
 
 const supabase = createClient();
@@ -14,10 +14,13 @@ const supabase = createClient();
 export const SHARING_NOT_SET_UP =
   "Chưa bật tính năng mời: chạy supabase/007_sharing.sql trong Supabase › SQL Editor rồi tải lại trang.";
 
+const HANDOVER_NOT_SET_UP = "Chưa bật tính năng này: chạy supabase/009_handover_leave.sql trong Supabase › SQL Editor.";
+
 function messageOf(error: { code?: string; message: string }): string {
   // P0001: raised by our own functions, already written for the user.
   if (error.code === "P0001") return error.message;
-  if (error.code === "PGRST202") return SHARING_NOT_SET_UP;
+  if (error.code === "PGRST202")
+    return /transfer_trip|leave_trip/.test(error.message) ? HANDOVER_NOT_SET_UP : SHARING_NOT_SET_UP;
   return "Chưa thực hiện được. Kiểm tra mạng rồi thử lại.";
 }
 
@@ -48,7 +51,23 @@ export const setMemberEdit = (memberId: string, allow: boolean) =>
 
 export const removeAccount = (memberId: string) => run("remove_trip_account", { p_member: memberId });
 
+/** Makes another member the owner at once; this user keeps edit rights. */
+export async function transferTrip(tripId: string, memberId: string): Promise<string | null> {
+  await refresh(); // changes still waiting on this device need the owner's rights to be saved
+  return run("transfer_trip", { p_trip: tripId, p_member: memberId });
+}
+
 /* ---------- everyone else ---------- */
+
+/** `onLeft` runs before the trip disappears from the app, so the screen can move away first. */
+export async function leaveTrip(tripId: string, onLeft: () => void): Promise<string | null> {
+  await refresh(); // send changes still waiting on this device while they are allowed
+  const { error } = await supabase.rpc("leave_trip", { p_trip: tripId });
+  if (error) return messageOf(error);
+  onLeft();
+  await refresh();
+  return null;
+}
 
 export const requestEdit = (tripId: string) => run("request_edit", { p_trip: tripId });
 
@@ -93,7 +112,7 @@ export async function dismissNotice(noticeId: string) {
   let gone: string[] = [];
   patchSharing((s) => {
     const read = s.notices.find((n) => n.id === noticeId);
-    const replaced = (n: Notice) => !!read && !isTaskNotice(read) && !isTaskNotice(n) && n.tripId === read.tripId;
+    const replaced = (n: Notice) => !!read && isPlaceNotice(read) && isPlaceNotice(n) && n.tripId === read.tripId;
     gone = s.notices.filter((n) => n.id === noticeId || replaced(n)).map((n) => n.id);
     return { ...s, notices: s.notices.filter((n) => !gone.includes(n.id)) };
   });

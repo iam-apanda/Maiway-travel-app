@@ -29,6 +29,7 @@ export default function PrivacyPage() {
           <li>Người mở link mời và đăng nhập sẽ thấy tên chuyến, điểm đến, ngày đi và tên các thành viên.</li>
           <li>Khi bạn xin gia nhập, chủ chuyến thấy tên và email của bạn để duyệt.</li>
           <li>Người đã được duyệt thấy lịch trình, chi phí, việc cần làm, đồ chung và ảnh của chuyến. Danh sách đồ riêng chỉ bạn thấy.</li>
+          <li>Khi bạn rời chuyến hoặc bị xoá khỏi chuyến, khoản chi có tên bạn và ảnh bạn đã thêm vẫn ở lại. Ảnh bị xoá khi bạn xoá tài khoản.</li>
         </ul>
       </section>
       <section>
@@ -73,7 +74,9 @@ export default function PrivacyPage() {
           <p>
             Anyone who opens an invite link and signs in sees the trip&apos;s name, destination, dates and member names. When
             you ask to join, the trip&apos;s owner sees your name and email. Approved members see the trip&apos;s itinerary,
-            expenses, tasks, shared packing list and photos. Your personal packing list is visible only to you.
+            expenses, tasks, shared packing list and photos. Your personal packing list is visible only to you. When you
+            leave a trip or are removed from it, expenses with your name and photos you added stay. Your photos are deleted
+            when you delete your account.
           </p>
         </section>
         <section>
