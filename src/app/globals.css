@@ -1,59 +1,64 @@
 @import "tailwindcss";
 
+/* The app is always light, on phones and desktop alike, whatever the device's dark mode.
+   dark: utilities only apply under an explicit .dark class, which the app never sets. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
- * Palette from the "Travel App – UI Mockup" design: a cool near-white ground,
- * warm frosted-glass cards and a soft aqua brand colour (#85CED1).
- * `accent` is the deep teal used for text and links (it passes 4.5:1 on the
- * ground); `brand` is the light aqua used for fills, with dark text on it.
+ * Maiway Design System v1.0 · "Ocean Nomad": aqua for the freedom of the sea,
+ * sand, clay and sunshine for the nomadic soul. Text colours are the darker
+ * "text" variants from the guideline so they pass 4.5:1 on Sea Mist and white.
+ *   brand  Ocean Aqua: fills, primary buttons, selected; always with Deep Ink text
+ *   ocean  Deep Ocean: active states, strong buttons with white text
+ *   accent #0F6B7D: Deep Ocean for small text and links
  */
 :root {
-  --bg: #f9fafa;
-  --card: #f4f3ef;
-  --fg: #102a2a;
-  --muted: #4a6362;
-  --line: #dde4e3;
-  --accent: #24696c;
+  color-scheme: light; /* native date pickers, selects and scrollbars stay light too */
+  --bg: #f4faf9; /* Sea Mist */
+  --card: #ffffff; /* Cloud White */
+  --fg: #193d45; /* Deep Ink */
+  --muted: #5e6f74; /* Muted Slate, as text */
+  --line: #e4f1ef; /* Soft Mint */
+  --accent: #0f6b7d;
   --accent-fg: #ffffff;
-  --accent-soft: #d6eff0;
-  --brand: #85ced1;
-  --brand-light: #a9dee0;
-  --brand-strong: #6cc0c3;
-  --brand-deep: #5fb4b7;
-  --on-brand: #0e2b2b;
-  --danger: #b42318;
-  --danger-soft: #fdecea;
-  --warn: #8f5206;
-  --warn-soft: #fdf3e1;
+  --accent-soft: #e4f1ef;
+  --brand: #35c6c8; /* Ocean Aqua */
+  --brand-light: #91d5f0; /* Open Sky */
+  --brand-strong: #167d91; /* Deep Ocean */
+  --on-brand: #193d45;
+  --sand: #e5d2b4; /* Warm Sand */
+  --clay: #c58b62; /* Desert Clay */
+  --sun: #ffb84d; /* Sunshine */
+  --sun-soft: #fff0d6;
+  --coral: #f47f5d;
+  /* Tag pairs from the component sheet: tinted ground + darker text (≥4.5:1). */
+  --sun-card: #fff6e6; /* budget tile */
+  --coral-soft: #fde7e0;
+  --coral-text: #b5492e;
+  --clay-soft: #f3e6d8;
+  --clay-text: #8e5a36;
+  --success: #1e7560;
+  --success-soft: #e3f3ee;
+  --danger: #b23c3c;
+  --danger-soft: #f8e3e3;
+  --warn: #93600f;
+  --warn-soft: #fff0d6;
 
-  --glass-bg: rgba(240, 238, 233, 0.55);
-  --glass-solid-bg: rgba(240, 238, 233, 0.9);
-  --glass-border: rgba(255, 255, 255, 0.85);
-  --glass-shadow: 0 10px 28px rgba(40, 110, 112, 0.1);
-  --glow-opacity: 0.22;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1717;
-    --card: #182222;
-    --fg: #e8efee;
-    --muted: #9db3b1;
-    --line: #283535;
-    --accent: #85ced1;
-    --accent-fg: #0e2b2b;
-    --accent-soft: #173233;
-    --on-brand: #0e2b2b;
-    --danger: #f97066;
-    --danger-soft: #3a1d1a;
-    --warn: #f5a524;
-    --warn-soft: #3a2a10;
-
-    --glass-bg: rgba(30, 44, 44, 0.55);
-    --glass-solid-bg: rgba(28, 40, 40, 0.9);
-    --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    --glow-opacity: 0.12;
-  }
+  /*
+   * Glass, 3 levels ("Moderate"). Glass is only visible over a photo or colour,
+   * so levels 2–3 sit on the ocean gradients only; plain Sea Mist gets level 1.
+   * Lists, budgets, payments and tables are solid white cards.
+   */
+  --card-shadow: 0 8px 32px rgba(22, 90, 100, 0.08);
+  /* Photo ground when there is no photo: Open Sky → Ocean Aqua → Deep Ocean. */
+  --ocean-gradient: linear-gradient(170deg, #91d5f0 0%, #35c6c8 55%, #167d91 100%);
+  /* The same colours turned over, deep at the top: white text and outline buttons sit on the
+     dark third (4.8:1 or better), the light glass-1 panel on the light end. */
+  --ocean-gradient-deep: linear-gradient(170deg, #0f6b7d 0%, #167d91 35%, #35c6c8 75%, #91d5f0 100%);
+  /* Travel Wallet ground: sky light top-left, sunshine bottom-right, over aqua. */
+  --wallet-gradient:
+    radial-gradient(70% 90% at 0% 0%, #91d5f0 0%, rgba(145, 213, 240, 0) 70%),
+    radial-gradient(60% 80% at 100% 100%, #ffb84d 0%, rgba(255, 184, 77, 0) 70%), #35c6c8;
 }
 
 @theme inline {
@@ -68,43 +73,122 @@
   --color-brand: var(--brand);
   --color-brand-light: var(--brand-light);
   --color-brand-strong: var(--brand-strong);
+  --color-ocean: var(--brand-strong);
+  --color-sky: var(--brand-light);
   --color-on-brand: var(--on-brand);
+  --color-sand: var(--sand);
+  --color-clay: var(--clay);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-coral-text: var(--coral-text);
+  --color-clay-soft: var(--clay-soft);
+  --color-clay-text: var(--clay-text);
+  --color-sun-card: var(--sun-card);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
-  --font-sans: var(--font-vn);
+  /* Smallest text size is 13px (Tailwind's default text-xs is 12px), for easier reading on phones. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  /* One font that works (Plus Jakarta Sans: headings, body, UI, numbers), one that tells
+     stories (Fraunces italic, emotional lines at 18px+), and Montserrat only in the logo. */
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-logo: var(--font-montserrat), var(--font-jakarta), sans-serif;
 }
 
-/* Frosted panel: stats tiles, tab bars, nav. */
-@utility glass {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+/* Headings: Plus Jakarta Sans, heavy and slightly tight, as in the type scale. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
 }
 
-/* Denser card for list rows, so text stays easy to read over the glow. */
-@utility glass-card {
-  background: var(--glass-solid-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+/* Emotional line in Fraunces italic, e.g. empty states. */
+@utility serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
 }
 
-/* The big aqua "current trip" card. */
-@utility hero-card {
-  background: linear-gradient(135deg, var(--brand-light) 0%, var(--brand) 45%, var(--brand-deep) 100%);
-  color: var(--on-brand);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 16px 36px rgba(133, 206, 209, 0.45);
+/* Solid card (Cloud White, radius 20 set by the caller): lists, money, forms. */
+@utility card {
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
-/* Primary buttons. */
+/* Glass for navigation: bottom nav, tab bars, sidebar (88% white, blur 18). */
+@utility glass-nav {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid #ffffff;
+  box-shadow: 0 8px 32px rgba(22, 90, 100, 0.14);
+}
+
+/* Glass level 1 (80% white, blur 16): a text panel over a gradient or photo. */
+@utility glass-1 {
+  background: rgba(255, 255, 255, 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+
+/* Glass level 2 (26% white, blur 20): buttons, chips, fields on a gradient or photo. */
+@utility glass-2 {
+  background: rgba(255, 255, 255, 0.26);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* Ocean gradient ground (Home header, destination covers). */
+@utility bg-ocean-gradient {
+  background: var(--ocean-gradient);
+}
+
+/* Deep-top ocean gradient (trip card on the desktop overview). */
+@utility bg-ocean-deep {
+  background: var(--ocean-gradient-deep);
+}
+
+/* Travel Wallet ground: holds a glass-1 panel with Deep Ink text. */
+@utility bg-wallet-gradient {
+  background: var(--wallet-gradient);
+}
+
+/* Journey line between timeline steps: Open Sky dashes. */
+@utility journey-line {
+  background: repeating-linear-gradient(var(--brand-light) 0 4px, transparent 4px 8px);
+}
+
+/* Fill of a progress bar: Aqua into Deep Ocean. */
+@utility bar-brand {
+  background: linear-gradient(90deg, var(--brand), var(--brand-strong));
+}
+
+/* Primary button: Ocean Aqua with Deep Ink text (5.6:1; never white on aqua). */
 @utility btn-brand {
-  background: linear-gradient(135deg, var(--brand-light), var(--brand-strong));
+  background: var(--brand);
   color: var(--on-brand);
-  box-shadow: 0 8px 20px rgba(133, 206, 209, 0.55);
+  box-shadow: 0 6px 16px rgba(53, 198, 200, 0.35);
+  transition:
+    filter 0.15s,
+    transform 0.1s;
+  &:hover {
+    filter: brightness(1.05);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
 }
 
 body {
@@ -113,36 +197,10 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Two soft aqua glows behind everything, as in the design. */
-.app-glow {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.app-glow::before,
-.app-glow::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  background: var(--brand);
-  opacity: var(--glow-opacity);
-}
-.app-glow::before {
-  top: -110px;
-  right: -90px;
-  width: 340px;
-  height: 340px;
-  filter: blur(80px);
-}
-.app-glow::after {
-  top: 420px;
-  left: -140px;
-  width: 320px;
-  height: 320px;
-  filter: blur(90px);
-  opacity: calc(var(--glow-opacity) * 0.7);
+/* Clear focus ring for keyboard users; taps and clicks don't show it. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 input,

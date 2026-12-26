@@ -1,5 +1,16 @@
 export type TravelType = "solo" | "family" | "group";
-export type TripTag = "beach" | "cold" | "mountain" | "abroad" | "kids";
+export type TripTag =
+  | "beach"
+  | "island"
+  | "mountain"
+  | "city"
+  | "cold"
+  | "hot"
+  | "domestic"
+  | "abroad"
+  | "kids"
+  | "elderly"
+  | "disability";
 export type TransportMode = "flight" | "bus" | "car" | "train";
 export type PackingCategory =
   | "docs"
@@ -11,8 +22,21 @@ export type PackingCategory =
 
 export interface Member {
   id: string;
+  /** Shown name: "Mình" for the signed-in user, otherwise the saved name */
   name: string;
+  /** Name as everyone else sees it; still "Mình" for an owner who has not invited anyone */
+  savedName: string;
+  isMe?: boolean;
+  isOwner?: boolean;
+  /** Has joined with their own account (always true for the owner) */
+  hasAccount?: boolean;
+  canEdit?: boolean;
+  /** Has asked the owner for edit rights */
+  wantsEdit?: boolean;
 }
+
+/** What the signed-in user may do in a trip (supabase/007_sharing.sql enforces the same). */
+export type TripRole = "owner" | "editor" | "member";
 
 export interface Transport {
   id: string;
@@ -29,6 +53,8 @@ export interface PackingItem {
   text: string;
   category: PackingCategory;
   done: boolean;
+  /** On the group's list; otherwise only the signed-in user sees it */
+  shared?: boolean;
 }
 
 export interface Task {
@@ -41,6 +67,10 @@ export interface Task {
   details?: string[];
   /** Set when the task was generated from a transport leg */
   transportId?: string;
+  /** Member in charge; they can tick the task off even without edit rights */
+  assigneeId?: string;
+  /** ISO time someone last nudged the member in charge */
+  nudgedAt?: string;
 }
 
 export interface ItineraryItem {
@@ -56,8 +86,29 @@ export interface ItineraryItem {
   note?: string;
 }
 
+/** "settle" is a repayment between members (from "Tất toán"); it is not spending. */
+export type ExpenseCategory = "stay" | "food" | "transport" | "other" | "settle";
+
+export interface Expense {
+  id: string;
+  title: string;
+  category: ExpenseCategory;
+  /** Whole đồng */
+  amount: number;
+  /** Member who paid; undefined if that member was removed */
+  paidBy?: string;
+  /** Members sharing the cost equally */
+  splitAmong: string[];
+  /** "YYYY-MM-DD"; the first day when the expense covers several days */
+  spentOn: string;
+  /** "YYYY-MM-DD", last day of a multi-day expense (homestay, car rental…); unset for a single day */
+  spentUntil?: string;
+  createdAt: string;
+}
+
 export interface Trip {
   id: string;
+  role: TripRole;
   name: string;
   destination: string;
   /** "YYYY-MM-DD" */
@@ -71,5 +122,8 @@ export interface Trip {
   packing: PackingItem[];
   tasks: Task[];
   itinerary: ItineraryItem[];
+  /** Spending limit in đồng; undefined until set on the Chi phí tab */
+  budget?: number;
+  expenses: Expense[];
   createdAt: string;
 }

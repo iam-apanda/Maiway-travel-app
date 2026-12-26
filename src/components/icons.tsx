@@ -44,7 +44,13 @@ export const BagIcon = ({ size }: P) => (
     <path d="M9 7V5a3 3 0 0 1 6 0v2" />
   </Svg>
 );
-export const PlusIcon = ({ size = 22 }: P) => (
+export const WalletIcon = ({ size }: P) => (
+  <Svg size={size}>
+    <rect x="2" y="6" width="20" height="13" rx="2" />
+    <path d="M2 10h20M6 15h4" />
+  </Svg>
+);
+export const PlusIcon =({ size = 22 }: P) => (
   <Svg size={size} width={2.4}>
     <path d="M12 5v14M5 12h14" />
   </Svg>
@@ -87,5 +93,28 @@ export const UsersIcon = ({ size = 16 }: P) => (
     <circle cx="9" cy="8" r="3.5" />
     <path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5" />
     <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.8 5" />
+  </Svg>
+);
+export const SearchIcon = ({ size = 20 }: P) => (
+  <Svg size={size}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-4-4" />
+  </Svg>
+);
+export const BellIcon = ({ size = 20 }: P) => (
+  <Svg size={size}>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
+    <path d="M10.3 20a1.9 1.9 0 0 0 3.4 0" />
+  </Svg>
+);
+export const CloseIcon = ({ size = 18 }: P) => (
+  <Svg size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Svg>
+);
+export const PencilIcon = ({ size = 18 }: P) => (
+  <Svg size={size}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+    <path d="M13.5 6.5l4 4" />
   </Svg>
 );
