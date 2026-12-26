@@ -30,6 +30,8 @@ export interface Member {
   isOwner?: boolean;
   /** Has joined with their own account (always true for the owner) */
   hasAccount?: boolean;
+  /** Their account's id, to tell who sent a request */
+  accountId?: string;
   canEdit?: boolean;
   /** Has asked the owner for edit rights */
   wantsEdit?: boolean;
@@ -89,6 +91,12 @@ export interface ItineraryItem {
 /** "settle" is a repayment between members (from "Tất toán"); it is not spending. */
 export type ExpenseCategory = "stay" | "food" | "transport" | "other" | "settle";
 
+/**
+ * Changes to the built-in spending categories of one trip:
+ * a text renames the category, null removes it, missing keeps it as it is.
+ */
+export type CategoryLabels = Partial<Record<Exclude<ExpenseCategory, "settle">, string | null>>;
+
 export interface Expense {
   id: string;
   title: string;
@@ -124,6 +132,8 @@ export interface Trip {
   itinerary: ItineraryItem[];
   /** Spending limit in đồng; undefined until set on the Chi phí tab */
   budget?: number;
+  /** Undefined until supabase/010_expense_approval.sql has been run */
+  categoryLabels?: CategoryLabels;
   expenses: Expense[];
   createdAt: string;
 }

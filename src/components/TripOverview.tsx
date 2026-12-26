@@ -8,7 +8,7 @@ import { AppIcon, Wordmark } from "@/components/Logo";
 import { IconBadge, Tag } from "@/components/ui";
 import { formatLongDate, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
-import { EXPENSE_CATEGORY_COLOR, EXPENSE_CATEGORY_LABEL, SPEND_CATEGORIES, formatVnd, formatVndShort, isSpending, settleUp, totalSpent } from "@/lib/money";
+import { EXPENSE_CATEGORY_COLOR, categoryLabel, formatVnd, formatVndShort, isSpending, settleUp, totalSpent, tripCategories } from "@/lib/money";
 import { useExpensesReady } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
@@ -99,7 +99,7 @@ export function TripOverview({
   const pct = budget ? Math.round((spent / budget) * 100) : 0;
   const spending = trip.expenses.filter(isSpending);
   const unsettled = settleUp(trip.members, trip.expenses).reduce((s, t) => s + t.amount, 0);
-  const categories = SPEND_CATEGORIES.map((c) => ({
+  const categories = tripCategories(trip).map((c) => ({
     c,
     amount: spending.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0),
   }));
@@ -235,7 +235,7 @@ export function TripOverview({
                 {categories.map(({ c, amount }) => (
                   <div key={c} className="flex flex-col gap-1.5">
                     <div className="flex justify-between text-sm">
-                      <span>{EXPENSE_CATEGORY_LABEL[c]}</span>
+                      <span>{categoryLabel(trip, c)}</span>
                       <span className="font-semibold tabular-nums">{formatVndShort(amount)}</span>
                     </div>
                     <div className="h-2 rounded-full bg-line" aria-hidden>

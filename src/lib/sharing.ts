@@ -16,9 +16,12 @@ export const SHARING_NOT_SET_UP =
 
 const HANDOVER_NOT_SET_UP = "Chưa bật tính năng này: chạy supabase/009_handover_leave.sql trong Supabase › SQL Editor.";
 
+const APPROVAL_NOT_SET_UP = "Chưa bật tính năng này: chạy supabase/010_expense_approval.sql trong Supabase › SQL Editor.";
+
 function messageOf(error: { code?: string; message: string }): string {
   // P0001: raised by our own functions, already written for the user.
   if (error.code === "P0001") return error.message;
+  if (error.code === "PGRST202" && /expense/.test(error.message)) return APPROVAL_NOT_SET_UP;
   if (error.code === "PGRST202")
     return /transfer_trip|leave_trip/.test(error.message) ? HANDOVER_NOT_SET_UP : SHARING_NOT_SET_UP;
   return "Chưa thực hiện được. Kiểm tra mạng rồi thử lại.";
@@ -57,7 +60,23 @@ export async function transferTrip(tripId: string, memberId: string): Promise<st
   return run("transfer_trip", { p_trip: tripId, p_member: memberId });
 }
 
+export const answerExpenseRequest = (requestId: string, accept: boolean) =>
+  run("answer_expense_request", { p_request: requestId, p_accept: accept });
+
 /* ---------- everyone else ---------- */
+
+/** Asks the owner to delete an expense, or to take `removeMembers` out of its split. */
+export async function requestExpenseChange(expenseId: string, removeMembers?: string[]): Promise<string | null> {
+  await refresh(); // the expense itself may still be waiting on this device
+  return run("request_expense_change", { p_expense: expenseId, p_remove: removeMembers ?? null });
+}
+
+export async function cancelExpenseRequest(requestId: string): Promise<string | null> {
+  const { error } = await supabase.from("expense_requests").delete().eq("id", requestId);
+  if (error) return messageOf(error);
+  patchSharing((s) => ({ ...s, expenseRequests: s.expenseRequests.filter((r) => r.id !== requestId) }));
+  return null;
+}
 
 /** `onLeft` runs before the trip disappears from the app, so the screen can move away first. */
 export async function leaveTrip(tripId: string, onLeft: () => void): Promise<string | null> {
