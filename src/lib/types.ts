@@ -132,7 +132,7 @@ export interface Trip {
   itinerary: ItineraryItem[];
   /** Spending limit in đồng; undefined until set on the Chi phí tab */
   budget?: number;
-  /** Undefined until supabase/010_expense_approval.sql has been run */
+  /** Undefined in a copy saved on the device before this existed, until the trips are read again */
   categoryLabels?: CategoryLabels;
   expenses: Expense[];
   createdAt: string;

@@ -742,6 +742,7 @@ export function createTrip(input: NewTripInput): string {
       ...transports.flatMap((t) => buildTransportTasks(t, abroad)),
     ],
     itinerary: [],
+    categoryLabels: {},
     expenses: [],
     createdAt: new Date().toISOString(),
   };

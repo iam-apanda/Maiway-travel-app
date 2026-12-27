@@ -188,8 +188,6 @@ function CategoryEditor({ trip, onDone }: { trip: Trip; onDone: () => void }) {
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!trip.categoryLabels)
-      return setError("Chưa bật tính năng này: chạy supabase/010_expense_approval.sql trong Supabase › SQL Editor rồi tải lại trang.");
     const kept = SPEND_CATEGORIES.filter((c) => !removed.includes(c));
     const typed = kept.map((c) => names[c].trim());
     if (typed.some((n) => !n)) return setError("Nhập tên cho hạng mục, hoặc bấm × để xoá.");
