@@ -545,8 +545,8 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
 /* ---------- lists ---------- */
 
 /**
- * Who owes whom. Each line has "Đã trả" to record that one repayment; "Tất toán hết"
- * records them all. `className` replaces the default card frame.
+ * Who owes whom, then what has been repaid. Every line says whether it is paid; "Ghi nhận"
+ * records one repayment and "Tất toán hết" records them all. `className` replaces the default card frame.
  */
 export function SettleCard({
   trip,
@@ -560,6 +560,9 @@ export function SettleCard({
   const name = (id: string) => trip.members.find((m) => m.id === id)?.name ?? "?";
   const savedName = (id: string) => trip.members.find((m) => m.id === id)?.savedName ?? "?";
   const transfers = settleUp(trip.members, trip.expenses);
+  const repaid = trip.expenses
+    .filter((e) => e.category === "settle")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   /** Repayments are stored as "settle" expenses; delete one in "Gần đây" to undo it. */
   const record = (list: Transfer[]) => {
@@ -575,6 +578,10 @@ export function SettleCard({
         spentOn: today,
       })),
     );
+  };
+
+  const settleOne = (t: Transfer) => {
+    if (confirm(`Ghi nhận ${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}?`)) record([t]);
   };
 
   const settleAll = () => {
@@ -602,20 +609,38 @@ export function SettleCard({
         <ul className="flex flex-col gap-1.5">
           {transfers.map((t) => (
             <li key={`${t.from}-${t.to}`} className="flex items-center gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">
-                {name(t.from)} → {name(t.to)}
+              <span className="min-w-0 flex-1">
+                <span className="block break-words">
+                  {name(t.from)} → {name(t.to)}
+                </span>
+                <span className="block text-xs font-semibold text-warn">Chưa trả</span>
               </span>
               <span className="font-bold tabular-nums">{formatVnd(t.amount)}</span>
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => record([t])}
-                  aria-label={`${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
+                  onClick={() => settleOne(t)}
+                  aria-label={`Ghi nhận ${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
                   className="min-h-11 shrink-0 rounded-full border border-brand px-3 text-xs font-semibold text-accent"
                 >
-                  Đã trả
+                  Ghi nhận
                 </button>
               )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {repaid.length > 0 && (
+        <ul className="flex flex-col gap-1.5 border-t border-line pt-2.5">
+          {repaid.map((e) => (
+            <li key={e.id} className="flex items-center gap-2 text-sm text-muted">
+              <span className="min-w-0 flex-1">
+                <span className="block break-words">
+                  {name(e.paidBy ?? "")} → {name(e.splitAmong[0])}
+                </span>
+                <span className="block text-xs font-semibold text-accent">✓ Đã trả · {formatDate(e.spentOn)}</span>
+              </span>
+              <span className="tabular-nums">{formatVnd(e.amount)}</span>
             </li>
           ))}
         </ul>
