@@ -13,6 +13,7 @@ import { DestinationIcon } from "@/components/DestinationIcon";
 import { TripOverview } from "@/components/TripOverview";
 import { NotificationsButton, SearchField, SearchResults } from "@/components/HomeHeaderTools";
 import { Logo } from "@/components/Logo";
+import { SeasonBackground } from "@/components/SceneBackground";
 import { Tag } from "@/components/ui";
 import { formatVndShort, totalSpent } from "@/lib/money";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
@@ -141,7 +142,7 @@ function TripRow({ trip, now }: { trip: Trip; now: number }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-[17px] font-bold">{trip.destination || trip.name}</p>
         <p className="truncate text-[13px] text-muted">
-          {DESTINATION_SHORT[type]} · {shortRange(trip.startDate, trip.endDate)} · {trip.members.length} người
+          {shortRange(trip.startDate, trip.endDate)} · {trip.members.length} người · {DESTINATION_SHORT[type]}
         </p>
       </div>
       {overdue > 0 ? <Tag tone="coral">{overdue} quá hạn</Tag> : statusTag(trip, now)}
@@ -304,16 +305,17 @@ export default function Home() {
 
       {/* Phone layout; on desktop the overview above replaces it when there is a trip in focus. */}
       <div className={focus ? "lg:hidden" : undefined}>
-        {/* Ocean gradient header (glass and white type only work over colour), bleeding to the screen edges. */}
-        <header className="bg-ocean-gradient relative -mx-4 -mt-[max(1rem,env(safe-area-inset-top))] mb-[22px] flex flex-col gap-5 rounded-b-[32px] px-5 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] pb-7 text-white">
+        <SeasonBackground />
+        {/* The header sits straight on the sky of the picture: Deep Ink text, glass tools. */}
+        <header className="relative z-10 mb-6 flex flex-col gap-5 px-1 pt-2">
           <div className="flex items-center justify-between">
             <span className="flex items-center">
-              <Logo size={22} onColor />
+              <Logo size={22} />
               <span className="sr-only">Maiway</span>
             </span>
             {trips && <NotificationsButton trips={trips} now={now} />}
           </div>
-          <div className="flex flex-col gap-1 [text-shadow:0_1px_8px_rgba(16,47,56,0.25)]">
+          <div className="flex flex-col gap-1">
             <span className="text-[15px] font-medium">{now ? greeting(now) : "Xin chào"},</span>
             <h1 className="text-[30px] leading-[1.15] font-extrabold tracking-[-0.025em]">Mình đi đâu tiếp nhỉ?</h1>
             <span className="text-sm font-medium">{subtitle}</span>
@@ -323,11 +325,13 @@ export default function Home() {
 
         <PendingJoins />
         {trips === null ? (
-          <p className="text-muted">Đang tải…</p>
+          <p className="font-medium">Đang tải…</p>
         ) : searching ? (
-          <SearchResults trips={trips} query={query} />
+          <div className="glass-panel rounded-[28px] p-2.5">
+            <SearchResults trips={trips} query={query} />
+          </div>
         ) : trips.length === 0 ? (
-          <div className="card rounded-3xl p-8 text-center">
+          <div className="glass-1 rounded-3xl p-8 text-center">
             <p className="font-semibold">Chưa có chuyến đi nào</p>
             <p className="serif mt-1 text-lg text-accent">Thế giới đang chờ. Mình đi đâu nhỉ?</p>
             <p className="mt-1 text-sm text-muted">
@@ -341,20 +345,18 @@ export default function Home() {
             </Link>
           </div>
         ) : (
-          <div className="flex flex-col gap-[18px]">
+          <div className="flex flex-col gap-4">
             {focus && (
-              <>
-                <section className="flex flex-col gap-3">
-                  <h2 className="text-lg font-bold">{isOngoing(focus, now) ? "Chuyến đang đi" : "Chuyến sắp tới"}</h2>
-                  <UpcomingCard trip={focus} now={now} />
-                </section>
+              <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5">
+                <h2 className="px-1 text-lg font-bold">{isOngoing(focus, now) ? "Chuyến đang đi" : "Chuyến sắp tới"}</h2>
+                <UpcomingCard trip={focus} now={now} />
                 <StatTiles trip={focus} />
-              </>
+              </section>
             )}
 
             {others.length > 0 && (
-              <section className="flex flex-col gap-2.5">
-                <h2 className="text-lg font-bold">Sắp tới</h2>
+              <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5">
+                <h2 className="px-1 text-lg font-bold">Sắp tới</h2>
                 {others.map((t) => (
                   <TripRow key={t.id} trip={t} now={now} />
                 ))}
@@ -362,8 +364,8 @@ export default function Home() {
             )}
 
             {past.length > 0 && (
-              <section className="flex flex-col gap-2.5">
-                <h2 className="text-lg font-bold">Đã đi</h2>
+              <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5">
+                <h2 className="px-1 text-lg font-bold">Đã đi</h2>
                 {past.map((t) => (
                   <TripRow key={t.id} trip={t} now={now} />
                 ))}
@@ -371,7 +373,7 @@ export default function Home() {
             )}
           </div>
         )}
-        <SettingsLink className="mt-10" />
+        <SettingsLink className="glass-1 mx-auto mt-6 w-fit rounded-full px-5" />
       </div>
       <div className={focus ? "lg:hidden" : undefined}>
         <BottomNav focus={focus} />

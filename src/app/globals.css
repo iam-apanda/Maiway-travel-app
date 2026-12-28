@@ -150,6 +150,21 @@
   border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
+/*
+ * Clear glass over the background picture (60% white, blur 20). Text straight on it stays
+ * 4.5:1 over every picture; cards inside turn 82% white with no blur of their own, which keeps
+ * muted text readable and scrolling smooth.
+ */
+@utility glass-panel {
+  --card: rgba(255, 255, 255, 0.82);
+  --muted: #35505a; /* a step darker: the ground is tinted here */
+  background: rgba(255, 255, 255, 0.6);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 8px 32px rgba(22, 90, 100, 0.12);
+}
+
 /* Ocean gradient ground (Home header, destination covers). */
 @utility bg-ocean-gradient {
   background: var(--ocean-gradient);

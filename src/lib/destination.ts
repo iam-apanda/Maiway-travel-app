@@ -21,7 +21,7 @@ export const DESTINATION_SHORT: Record<DestinationType, string> = {
 // Well-known places, matched against the destination text (accents ignored).
 const KNOWN: [DestinationType, string[]][] = [
   ["heritage", ["hoi an", "hue", "ninh binh", "trang an", "tam coc", "kyoto", "pho co", "my son", "luang prabang", "angkor", "siem reap"]],
-  ["mountain", ["da lat", "sa pa", "sapa", "ha giang", "moc chau", "mu cang chai", "tam dao", "bach ma", "cao bang", "ta xua", "y ty", "mang den", "fansipan"]],
+  ["mountain", ["da lat", "sa pa", "sapa", "ha giang", "moc chau", "mu cang chai", "tam dao", "bach ma", "cao bang", "ta xua", "y ty", "son la", "dien bien", "mang den", "fansipan"]],
   ["sea", ["da nang", "nha trang", "phu quoc", "quy nhon", "vung tau", "con dao", "phan thiet", "mui ne", "ha long", "cat ba", "co to", "phu yen", "bali", "phuket", "boracay", "bien", "dao", "beach"]],
 ];
 

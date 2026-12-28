@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { Logo } from "@/components/Logo";
+import { SeasonBackground } from "@/components/SceneBackground";
 import { Field, inputClass } from "@/components/ui";
 import { resetStore } from "@/lib/store";
 import { LAST_EMAIL, readValue, writeValue } from "@/platform/storage";
@@ -70,7 +71,8 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
   };
 
   return (
-    <main className="pt-12">
+    <main className="pt-12 [--muted:#35505a]">
+      <SeasonBackground />
       <div className="mb-8 text-center">
         <h1 className="flex justify-center">
           <Logo size={34} destination />
@@ -91,79 +93,81 @@ export default function LoginForm({ linkError, next }: { linkError: boolean; nex
         </div>
       )}
 
-      {step === "email" ? (
-        <form onSubmit={sendCode} className="space-y-4">
-          <Field label="Email">
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              className={inputClass}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="ban@example.com"
-            />
-          </Field>
-          <button
-            type="submit"
-            disabled={busy}
-            className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
-          >
-            {busy ? "Đang gửi…" : "Gửi mã đăng nhập"}
-          </button>
-          <p className="text-center text-xs text-muted">
-            Không cần mật khẩu. Lần đầu dùng email này sẽ tự tạo tài khoản.
-          </p>
-        </form>
-      ) : (
-        <form onSubmit={verify} className="space-y-4">
-          <p className="rounded-xl bg-accent-soft p-3.5 text-sm">
-            Đã gửi email tới <b>{email}</b>. Nhập mã trong email, hoặc bấm vào link trong email
-            trên chính thiết bị này.
-          </p>
-          <Field label="Mã đăng nhập">
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              className={`${inputClass} text-center text-xl tracking-[0.4em]`}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              maxLength={10}
-            />
-          </Field>
-          <button
-            type="submit"
-            disabled={busy}
-            className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
-          >
-            {busy ? "Đang kiểm tra…" : "Đăng nhập"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setStep("email");
-              setCode("");
-              setError("");
-            }}
-            className="w-full py-2 text-sm text-muted"
-          >
-            Đổi email / gửi lại mã
-          </button>
-        </form>
-      )}
+      <div className="glass-panel rounded-[28px] p-5">
+        {step === "email" ? (
+          <form onSubmit={sendCode} className="space-y-4">
+            <Field label="Email">
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                className={inputClass}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="ban@example.com"
+              />
+            </Field>
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
+            >
+              {busy ? "Đang gửi…" : "Gửi mã đăng nhập"}
+            </button>
+            <p className="text-center text-xs text-muted">
+              Không cần mật khẩu. Lần đầu dùng email này sẽ tự tạo tài khoản.
+            </p>
+          </form>
+        ) : (
+          <form onSubmit={verify} className="space-y-4">
+            <p className="rounded-xl bg-accent-soft p-3.5 text-sm">
+              Đã gửi email tới <b>{email}</b>. Nhập mã trong email, hoặc bấm vào link trong email
+              trên chính thiết bị này.
+            </p>
+            <Field label="Mã đăng nhập">
+              <input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                className={`${inputClass} text-center text-xl tracking-[0.4em]`}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                maxLength={10}
+              />
+            </Field>
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn-brand flex h-12 w-full items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
+            >
+              {busy ? "Đang kiểm tra…" : "Đăng nhập"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStep("email");
+                setCode("");
+                setError("");
+              }}
+              className="w-full py-2 text-sm text-muted"
+            >
+              Đổi email / gửi lại mã
+            </button>
+          </form>
+        )}
 
-      {error && (
-        <p className="mt-4 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>
-      )}
-      <p className="mt-6 text-center text-sm text-muted">
-        <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 underline">
-          Quyền riêng tư
-        </Link>
-        <Link href="/terms" className="inline-flex min-h-11 items-center px-2 underline">
-          Điều khoản
-        </Link>
-      </p>
+        {error && (
+          <p className="mt-4 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>
+        )}
+        <p className="mt-3 text-center text-sm text-muted">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 underline">
+            Quyền riêng tư
+          </Link>
+          <Link href="/terms" className="inline-flex min-h-11 items-center px-2 underline">
+            Điều khoản
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }
