@@ -9,20 +9,34 @@ import {
   EXPENSE_CATEGORY_COLOR,
   EXPENSE_CATEGORY_LABEL,
   SPEND_CATEGORIES,
+  type SpendCategory,
+  categoryLabel,
   expenseTitle,
   formatVnd,
   formatVndShort,
   isSpending,
+  needsApproval,
   parseVnd,
   settleUp,
   type Transfer,
   totalSpent,
+  tripCategories,
 } from "@/lib/money";
-import { addExpenses, removeExpense, setBudget, updateExpense, useExpensesReady } from "@/lib/store";
-import type { Expense, ExpenseCategory, Trip } from "@/lib/types";
+import { requestText } from "@/lib/alerts";
+import { answerExpenseRequest, cancelExpenseRequest, requestExpenseChange } from "@/lib/sharing";
+import {
+  addExpenses,
+  removeExpense,
+  setBudget,
+  setCategoryLabels,
+  updateExpense,
+  useExpensesReady,
+  useSharing,
+} from "@/lib/store";
+import type { CategoryLabels, Expense, ExpenseCategory, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
-const initial = (c: ExpenseCategory) => EXPENSE_CATEGORY_LABEL[c].charAt(0);
+const initial = (trip: Trip, c: ExpenseCategory) => categoryLabel(trip, c).charAt(0).toUpperCase();
 
 /** "CN, 20/12", or "CN, 20/12 – T3, 22/12" for an expense spanning several days. */
 const expenseDates = (e: Expense) =>
@@ -150,6 +164,205 @@ function BudgetCard({ trip }: { trip: Trip }) {
   );
 }
 
+/* ---------- categories ---------- */
+
+/** Lets the owner rename, remove and bring back this trip's categories. Saved all at once. */
+function CategoryEditor({ trip, onDone }: { trip: Trip; onDone: () => void }) {
+  const [names, setNames] = useState(
+    () => Object.fromEntries(SPEND_CATEGORIES.map((c) => [c, categoryLabel(trip, c)])) as Record<SpendCategory, string>,
+  );
+  const [removed, setRemoved] = useState<SpendCategory[]>(
+    SPEND_CATEGORIES.filter((c) => !tripCategories(trip).includes(c)),
+  );
+  const [error, setError] = useState("");
+
+  const remove = (c: SpendCategory) => {
+    const used = trip.expenses.filter((e) => e.category === c).length;
+    if (used > 0)
+      return setError(
+        `“${names[c]}” đang có ${used} khoản chi. Xoá các khoản đó hoặc đổi sang hạng mục khác trước khi xoá hạng mục.`,
+      );
+    setError("");
+    setRemoved([...removed, c]);
+  };
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const kept = SPEND_CATEGORIES.filter((c) => !removed.includes(c));
+    const typed = kept.map((c) => names[c].trim());
+    if (typed.some((n) => !n)) return setError("Nhập tên cho hạng mục, hoặc bấm × để xoá.");
+    if (new Set(typed.map((n) => n.toLowerCase())).size < typed.length) return setError("Có hai hạng mục trùng tên.");
+    const labels: CategoryLabels = {};
+    for (const c of removed) labels[c] = null;
+    kept.forEach((c, i) => {
+      if (typed[i] !== EXPENSE_CATEGORY_LABEL[c]) labels[c] = typed[i];
+    });
+    setCategoryLabels(trip.id, labels);
+    onDone();
+  };
+
+  return (
+    <form onSubmit={save} className="card flex flex-col gap-2.5 rounded-[20px] p-4 ring-1 ring-brand-strong">
+      <h2 className="text-[15px] font-bold">Sửa hạng mục</h2>
+      {SPEND_CATEGORIES.filter((c) => !removed.includes(c)).map((c) => (
+        <div key={c} className="flex items-center gap-1">
+          <input
+            className={inputClass}
+            value={names[c]}
+            maxLength={24}
+            aria-label={`Tên hạng mục ${EXPENSE_CATEGORY_LABEL[c]}`}
+            onChange={(e) => setNames({ ...names, [c]: e.target.value })}
+          />
+          <button
+            type="button"
+            onClick={() => remove(c)}
+            aria-label={`Xoá hạng mục ${names[c]}`}
+            className="flex size-11 shrink-0 items-center justify-center text-lg text-muted"
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      {removed.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-sm text-muted">Đã xoá, chạm để thêm lại</p>
+          <div className="flex flex-wrap gap-2">
+            {removed.map((c) => (
+              <Chip
+                key={c}
+                selected={false}
+                onClick={() => {
+                  setError("");
+                  setRemoved(removed.filter((x) => x !== c));
+                }}
+              >
+                + {names[c].trim() || EXPENSE_CATEGORY_LABEL[c]}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+      {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" className={`${primaryButtonClass} flex-1`}>
+          Lưu
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong"
+        >
+          Huỷ
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function CategoryTiles({ trip }: { trip: Trip }) {
+  const [editing, setEditing] = useState(false);
+  const spending = trip.expenses.filter(isSpending);
+  const total = totalSpent(trip.expenses);
+  const categories = tripCategories(trip);
+
+  if (editing && trip.role === "owner") return <CategoryEditor trip={trip} onDone={() => setEditing(false)} />;
+
+  return (
+    <section className="flex flex-col gap-1">
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <h2 className="text-[15px] font-bold">Hạng mục</h2>
+        {trip.role === "owner" && (
+          <button type="button" onClick={() => setEditing(true)} className="min-h-11 px-1 text-sm font-semibold text-accent">
+            Sửa hạng mục
+          </button>
+        )}
+      </div>
+      {categories.length === 0 ? (
+        <p className="text-sm text-muted">Chuyến này không chia theo hạng mục.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-2.5">
+          {categories.map((c) => {
+            const amount = spending.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0);
+            return (
+              <div key={c} className="card flex items-center gap-2.5 rounded-[20px] p-3">
+                <IconBadge size={34}>{initial(trip, c)}</IconBadge>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="truncate text-xs text-muted">{categoryLabel(trip, c)}</span>
+                  <span className="text-[15px] font-bold tabular-nums">{formatVndShort(amount)}</span>
+                  <span className="h-1.5 rounded-full bg-line" aria-hidden>
+                    <span
+                      className="block h-1.5 rounded-full"
+                      style={{
+                        width: `${total ? Math.round((amount / total) * 100) : 0}%`,
+                        background: EXPENSE_CATEGORY_COLOR[c],
+                      }}
+                    />
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- changes waiting for the owner ---------- */
+
+function ApprovalCard({ trip }: { trip: Trip }) {
+  const { expenseRequests } = useSharing();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (trip.role !== "owner") return null;
+  const waiting = expenseRequests.flatMap((r) => {
+    const expense = trip.expenses.find((e) => e.id === r.expenseId);
+    return r.tripId === trip.id && expense ? [{ r, expense }] : [];
+  });
+  if (waiting.length === 0 && !error) return null;
+
+  const answer = async (id: string, accept: boolean) => {
+    setBusy(true);
+    setError((await answerExpenseRequest(id, accept)) ?? "");
+    setBusy(false);
+  };
+
+  return (
+    <section className="card flex flex-col gap-3 rounded-[20px] p-4">
+      <h2 className="text-[15px] font-bold">Chờ bạn duyệt</h2>
+      {waiting.map(({ r, expense }) => (
+        <div key={r.id} className="space-y-2 rounded-2xl bg-sun-soft p-3.5">
+          <p className="text-sm">
+            {requestText(trip, r, expense)}
+            <span className="block text-muted">
+              {formatVnd(expense.amount)} · {expenseDates(expense)}
+            </span>
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => answer(r.id, true)}
+              className="btn-brand min-h-11 rounded-[14px] px-3.5 text-sm font-semibold disabled:opacity-60"
+            >
+              Đồng ý
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => answer(r.id, false)}
+              className="min-h-11 rounded-[14px] px-3.5 text-sm font-semibold text-muted disabled:opacity-60"
+            >
+              Từ chối
+            </button>
+          </div>
+        </div>
+      ))}
+      {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+    </section>
+  );
+}
+
 /* ---------- add or edit an expense ---------- */
 
 /** Adds a new expense, or edits `expense` when given. */
@@ -159,7 +372,11 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
   const today = now ? toLocal(new Date(now)).slice(0, 10) : "";
   const [title, setTitle] = useState(expense?.title ?? "");
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
-  const [category, setCategory] = useState<ExpenseCategory>(expense?.category ?? "food");
+  const [category, setCategory] = useState<ExpenseCategory>(() => {
+    if (expense) return expense.category;
+    const usable = tripCategories(trip);
+    return usable.includes("food") ? "food" : (usable[0] ?? "other");
+  });
   const [paidBy, setPaidBy] = useState(expense?.paidBy ?? trip.members[0]?.id ?? "");
   // A new group expense starts with nobody picked: you tap who shares it. Solo trips have just "Mình".
   const [split, setSplit] = useState(
@@ -176,6 +393,7 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
     if (spentUntil && spentUntil <= d) setSpentUntil("");
   };
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const pick = (ids: string[]) => {
     setSplit(ids);
@@ -190,7 +408,7 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
         ? `${split.length} người chia · mỗi người ${formatVnd(Math.round(value / split.length))}`
         : `${split.length} người chia`;
 
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return setError("Nhập tên khoản chi.");
     if (!Number.isFinite(value) || value <= 0) return setError("Nhập số tiền, ví dụ 200.000 hoặc 200k.");
@@ -204,8 +422,24 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
       spentOn,
       spentUntil: spentUntil || undefined,
     };
-    if (expense) updateExpense(trip.id, expense.id, input);
-    else addExpenses(trip.id, [input]);
+    if (!expense) {
+      addExpenses(trip.id, [input]);
+      return onDone();
+    }
+    const out = trip.members.filter((m) => expense.splitAmong.includes(m.id) && !split.includes(m.id));
+    if (out.length === 0 || !needsApproval(trip)) {
+      updateExpense(trip.id, expense.id, input);
+      return onDone();
+    }
+    // Everything else is saved now; the people taken out stay until the owner agrees.
+    const names = out.map((m) => m.name).join(", ");
+    if (!confirm(`Chuyến đã bắt đầu nên việc bỏ ${names} khỏi khoản này cần chủ chuyến đồng ý. Gửi yêu cầu?`)) return;
+    const outIds = out.map((m) => m.id);
+    updateExpense(trip.id, expense.id, { ...input, splitAmong: [...outIds, ...split] });
+    setBusy(true);
+    const problem = await requestExpenseChange(expense.id, outIds);
+    setBusy(false);
+    if (problem) return setError(problem);
     onDone();
   };
 
@@ -252,9 +486,9 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
         </Field>
       </div>
       <div className="flex flex-wrap gap-2">
-        {SPEND_CATEGORIES.map((c) => (
+        {tripCategories(trip).map((c) => (
           <Chip key={c} selected={category === c} onClick={() => setCategory(c)}>
-            {EXPENSE_CATEGORY_LABEL[c]}
+            {categoryLabel(trip, c)}
           </Chip>
         ))}
       </div>
@@ -293,8 +527,12 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
       )}
       {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" className="btn-brand flex h-12 flex-1 items-center justify-center rounded-[14px] text-[15px] font-semibold">
-          Lưu
+        <button
+          type="submit"
+          disabled={busy}
+          className="btn-brand flex h-12 flex-1 items-center justify-center rounded-[14px] text-[15px] font-semibold disabled:opacity-60"
+        >
+          {busy ? "Đang gửi…" : "Lưu"}
         </button>
         <button type="button" onClick={onDone} className="h-12 rounded-[14px] border-[1.5px] border-brand-strong px-4 text-[15px] font-semibold text-brand-strong">
           Huỷ
@@ -307,8 +545,8 @@ function ExpenseForm({ trip, expense, onDone }: { trip: Trip; expense?: Expense;
 /* ---------- lists ---------- */
 
 /**
- * Who owes whom. Each line has "Đã trả" to record that one repayment; "Tất toán hết"
- * records them all. `className` replaces the default card frame.
+ * Who owes whom, then what has been repaid. Every line says whether it is paid; "Ghi nhận"
+ * records one repayment and "Tất toán hết" records them all. `className` replaces the default card frame.
  */
 export function SettleCard({
   trip,
@@ -322,6 +560,9 @@ export function SettleCard({
   const name = (id: string) => trip.members.find((m) => m.id === id)?.name ?? "?";
   const savedName = (id: string) => trip.members.find((m) => m.id === id)?.savedName ?? "?";
   const transfers = settleUp(trip.members, trip.expenses);
+  const repaid = trip.expenses
+    .filter((e) => e.category === "settle")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   /** Repayments are stored as "settle" expenses; delete one in "Gần đây" to undo it. */
   const record = (list: Transfer[]) => {
@@ -337,6 +578,10 @@ export function SettleCard({
         spentOn: today,
       })),
     );
+  };
+
+  const settleOne = (t: Transfer) => {
+    if (confirm(`Ghi nhận ${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}?`)) record([t]);
   };
 
   const settleAll = () => {
@@ -364,20 +609,38 @@ export function SettleCard({
         <ul className="flex flex-col gap-1.5">
           {transfers.map((t) => (
             <li key={`${t.from}-${t.to}`} className="flex items-center gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">
-                {name(t.from)} → {name(t.to)}
+              <span className="min-w-0 flex-1">
+                <span className="block break-words">
+                  {name(t.from)} → {name(t.to)}
+                </span>
+                <span className="block text-xs font-semibold text-warn">Chưa trả</span>
               </span>
               <span className="font-bold tabular-nums">{formatVnd(t.amount)}</span>
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => record([t])}
-                  aria-label={`${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
+                  onClick={() => settleOne(t)}
+                  aria-label={`Ghi nhận ${name(t.from)} đã trả ${name(t.to)} ${formatVnd(t.amount)}`}
                   className="min-h-11 shrink-0 rounded-full border border-brand px-3 text-xs font-semibold text-accent"
                 >
-                  Đã trả
+                  Ghi nhận
                 </button>
               )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {repaid.length > 0 && (
+        <ul className="flex flex-col gap-1.5 border-t border-line pt-2.5">
+          {repaid.map((e) => (
+            <li key={e.id} className="flex items-center gap-2 text-sm text-muted">
+              <span className="min-w-0 flex-1">
+                <span className="block break-words">
+                  {name(e.paidBy ?? "")} → {name(e.splitAmong[0])}
+                </span>
+                <span className="block text-xs font-semibold text-accent">✓ Đã trả · {formatDate(e.spentOn)}</span>
+              </span>
+              <span className="tabular-nums">{formatVnd(e.amount)}</span>
             </li>
           ))}
         </ul>
@@ -388,7 +651,22 @@ export function SettleCard({
 
 function ExpenseRow({ trip, expense, onEdit }: { trip: Trip; expense: Expense; onEdit: () => void }) {
   const canEdit = trip.role !== "member";
+  const request = useSharing().expenseRequests.find((r) => r.expenseId === expense.id);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const title = expenseTitle(trip, expense);
+
+  const send = async (action: () => Promise<string | null>) => {
+    setBusy(true);
+    setError((await action()) ?? "");
+    setBusy(false);
+  };
+  const remove = () => {
+    if (!needsApproval(trip)) {
+      if (confirm(`Xoá "${title}"?`)) removeExpense(trip.id, expense.id);
+    } else if (confirm(`Chuyến đã bắt đầu nên cần chủ chuyến đồng ý. Gửi yêu cầu xoá "${title}"?`))
+      void send(() => requestExpenseChange(expense.id));
+  };
   const payer = trip.members.find((m) => m.id === expense.paidBy)?.name;
   const meta =
     expense.category === "settle"
@@ -410,19 +688,38 @@ function ExpenseRow({ trip, expense, onEdit }: { trip: Trip; expense: Expense; o
         aria-label={!canEdit || expense.category === "settle" ? undefined : `Sửa ${title}`}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <IconBadge>{initial(expense.category)}</IconBadge>
+        <IconBadge>{initial(trip, expense.category)}</IconBadge>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{title}</span>
           <span className="block truncate text-xs text-muted">{meta}</span>
+          {request && (
+            <span className="block text-xs font-semibold text-warn">
+              {request.removeMembers ? "Chờ chủ chuyến duyệt đổi người chia" : "Chờ chủ chuyến duyệt xoá"}
+            </span>
+          )}
+          {error && <span className="block text-xs text-danger">{error}</span>}
         </span>
         <span className="shrink-0 text-sm font-bold tabular-nums">{formatVndShort(expense.amount)}</span>
       </button>
-      {canEdit ? (
+      {request && trip.role !== "owner" ? (
+        request.mine ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => send(() => cancelExpenseRequest(request.id))}
+            aria-label={`Huỷ yêu cầu cho ${title}`}
+            className="min-h-11 shrink-0 px-2.5 text-xs font-semibold text-accent disabled:opacity-60"
+          >
+            Huỷ
+          </button>
+        ) : (
+          <span className="h-11 w-2" aria-hidden />
+        )
+      ) : canEdit ? (
         <button
           type="button"
-          onClick={() => {
-            if (confirm(`Xoá "${title}"?`)) removeExpense(trip.id, expense.id);
-          }}
+          disabled={busy}
+          onClick={remove}
           aria-label={`Xoá ${title}`}
           className="flex size-11 shrink-0 items-center justify-center text-lg text-muted"
         >
@@ -449,9 +746,6 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
       </p>
     );
 
-  const spending = trip.expenses.filter(isSpending);
-  const byCategory = (c: ExpenseCategory) => spending.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0);
-  const spentTotal = spending.reduce((s, e) => s + e.amount, 0);
   const recent = [...trip.expenses].sort(
     (a, b) => b.spentOn.localeCompare(a.spentOn) || b.createdAt.localeCompare(a.createdAt),
   );
@@ -460,28 +754,11 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
     <div className="space-y-3.5 pb-24">
       {adding && trip.role !== "member" && <ExpenseForm trip={trip} onDone={() => setAdding(false)} />}
 
+      <ApprovalCard trip={trip} />
+
       <BudgetCard trip={trip} />
 
-      <div className="grid grid-cols-2 gap-2.5">
-        {SPEND_CATEGORIES.map((c) => (
-          <div key={c} className="card flex items-center gap-2.5 rounded-[20px] p-3">
-            <IconBadge size={34}>{initial(c)}</IconBadge>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-xs text-muted">{EXPENSE_CATEGORY_LABEL[c]}</span>
-              <span className="text-[15px] font-bold tabular-nums">{formatVndShort(byCategory(c))}</span>
-              <span className="h-1.5 rounded-full bg-line" aria-hidden>
-                <span
-                  className="block h-1.5 rounded-full"
-                  style={{
-                    width: `${spentTotal ? Math.round((byCategory(c) / spentTotal) * 100) : 0}%`,
-                    background: EXPENSE_CATEGORY_COLOR[c],
-                  }}
-                />
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
+      <CategoryTiles trip={trip} />
 
       {trip.members.length > 1 && <SettleCard trip={trip} />}
 

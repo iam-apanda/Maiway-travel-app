@@ -1,4 +1,4 @@
-import { EXPENSE_CATEGORY_LABEL, formatVnd } from "@/lib/money";
+import { categoryLabel, formatVnd } from "@/lib/money";
 import type { Trip } from "@/lib/types";
 
 /** Lower case without Vietnamese accents, so "da lat" finds "Đà Lạt". */
@@ -84,7 +84,7 @@ export function searchTrips(trips: Trip[], query: string): SearchResult[] {
         });
     }
     for (const e of trip.expenses) {
-      if (e.category !== "settle" && hit(e.title, EXPENSE_CATEGORY_LABEL[e.category]))
+      if (e.category !== "settle" && hit(e.title, categoryLabel(trip, e.category)))
         results.push({
           id: e.id,
           kind: "expense",

@@ -20,6 +20,7 @@ import { createClient } from "@/utils/supabase/client";
 import { buildGeneralTasks, buildPacking, buildTagPacking, buildTransportTasks, newId } from "./generate";
 import { resetPackingTemplates } from "./packingTemplates";
 import type {
+  CategoryLabels,
   Expense,
   ExpenseCategory,
   ItineraryItem,
@@ -53,6 +54,18 @@ export interface JoinRequest {
   mine: boolean;
 }
 
+/** An editor waiting for the owner's yes to change an expense of a trip that has started. */
+export interface ExpenseRequest {
+  id: string;
+  tripId: string;
+  expenseId: string;
+  /** Account that asked (Member.accountId) */
+  requestedBy: string;
+  /** Members to take out of the split; undefined = delete the expense */
+  removeMembers?: string[];
+  mine: boolean;
+}
+
 export type NoticeKind =
   | "join_approved"
   | "join_rejected"
@@ -63,6 +76,8 @@ export type NoticeKind =
   | "owner_received"
   | "member_left"
   | "photo_deleted"
+  | "expense_approved"
+  | "expense_declined"
   | "task_assigned"
   | "task_nudge";
 
@@ -71,7 +86,7 @@ export interface Notice {
   tripId: string;
   tripName: string;
   kind: NoticeKind;
-  /** The task's text, or how many photos were deleted */
+  /** The task's or expense's text, or how many photos were deleted */
   detail?: string;
   /** Who did it, as named in the trip */
   actor?: string;
@@ -90,11 +105,13 @@ export interface Sharing {
   /** The signed-in user; "" until loaded */
   userId: string;
   requests: JoinRequest[];
+  /** Empty while supabase/010_expense_approval.sql has not been run */
+  expenseRequests: ExpenseRequest[];
   notices: Notice[];
   invites: Invite[];
 }
 
-const NO_SHARING: Sharing = { ready: true, userId: "", requests: [], notices: [], invites: [] };
+const NO_SHARING: Sharing = { ready: true, userId: "", requests: [], expenseRequests: [], notices: [], invites: [] };
 
 /* ---------- cache ---------- */
 
@@ -149,6 +166,8 @@ interface TripRow {
   tags: TripTag[];
   /** Missing until supabase/003_expenses.sql has been run */
   budget?: number | null;
+  /** Missing until supabase/010_expense_approval.sql has been run */
+  category_labels?: CategoryLabels;
   created_at: string;
   owner_id: string;
   trip_members: {
@@ -246,6 +265,7 @@ function fromMemberRow(m: TripRow["trip_members"][number], trip: TripRow, userId
     isMe,
     isOwner: m.user_id === trip.owner_id,
     hasAccount: !!m.user_id,
+    accountId: m.user_id ?? undefined,
     canEdit: !!m.can_edit,
     wantsEdit: !!m.edit_requested_at,
   };
@@ -266,6 +286,7 @@ function fromRow(r: TripRow, expenses: Expense[], userId: string): Trip {
     travelType: r.travel_type,
     tags: r.tags,
     budget: r.budget == null ? undefined : Number(r.budget),
+    categoryLabels: r.category_labels,
     expenses,
     createdAt: r.created_at,
     members,
@@ -504,11 +525,20 @@ interface RequestRow {
   trip_name: string;
 }
 
+interface ExpenseRequestRow {
+  id: string;
+  trip_id: string;
+  expense_id: string;
+  requested_by: string;
+  remove_members: string[] | null;
+}
+
 async function loadSharing(userId: string): Promise<Sharing> {
-  const [requests, notices, invites] = await Promise.all([
+  const [requests, notices, invites, changes] = await Promise.all([
     supabase.from("trip_join_requests").select("id, trip_id, user_id, member_id, name, email, trip_name").order("created_at"),
     supabase.from("notices").select("*").order("created_at", { ascending: false }),
     supabase.from("trip_invites").select("trip_id, token, expires_at"),
+    supabase.from("expense_requests").select("id, trip_id, expense_id, requested_by, remove_members").order("created_at"),
   ]);
   if (requests.error || notices.error || invites.error) {
     // Only a missing table means "not set up"; after a network hiccup keep what was there.
@@ -527,6 +557,17 @@ async function loadSharing(userId: string): Promise<Sharing> {
       claimsMember: r.member_id !== null,
       mine: r.user_id === userId,
     })),
+    // Any error here, such as a table not made yet, leaves the rest of sharing working.
+    expenseRequests: changes.error
+      ? sharing.expenseRequests
+      : (changes.data as ExpenseRequestRow[]).map((r) => ({
+          id: r.id,
+          tripId: r.trip_id,
+          expenseId: r.expense_id,
+          requestedBy: r.requested_by,
+          removeMembers: r.remove_members ?? undefined,
+          mine: r.requested_by === userId,
+        })),
     notices: notices.data.map((n) => ({ id: n.id, tripId: n.trip_id, tripName: n.trip_name, kind: n.kind as NoticeKind, detail: n.detail ?? undefined, actor: n.actor ?? undefined })),
     invites: invites.data.map((i) => ({ tripId: i.trip_id, token: i.token, expiresAt: i.expires_at })),
   };
@@ -701,6 +742,7 @@ export function createTrip(input: NewTripInput): string {
       ...transports.flatMap((t) => buildTransportTasks(t, abroad)),
     ],
     itinerary: [],
+    categoryLabels: {},
     expenses: [],
     createdAt: new Date().toISOString(),
   };
@@ -940,15 +982,26 @@ export function addMember(tripId: string, name: string) {
   persist([insert("trip_members", [memberRow(tripId, member)])]);
 }
 
-/** Callers must make sure none of these members is used by an expense (see memberInUse). */
+/**
+ * Also takes them out of every split, so the people left share those expenses.
+ * Callers must first make sure expensesBlockingRemoval finds nothing.
+ */
 export function removeMembers(tripId: string, memberIds: string[]) {
   if (memberIds.length === 0) return;
+  const splitWithout = (e: Expense) => e.splitAmong.filter((id) => !memberIds.includes(id));
+  const shared = (cache?.find((t) => t.id === tripId)?.expenses ?? []).filter(
+    (e) => splitWithout(e).length < e.splitAmong.length,
+  );
   patchTrip(tripId, (t) => ({
     ...t,
+    expenses: t.expenses.map((e) => ({ ...e, splitAmong: splitWithout(e) })),
     members: t.members.filter((m) => !memberIds.includes(m.id)),
     tasks: t.tasks.map((x) => (x.assigneeId && memberIds.includes(x.assigneeId) ? { ...x, assigneeId: undefined } : x)),
   }));
-  persist([remove("trip_members", memberIds)]);
+  persist([
+    ...shared.map((e) => update("expenses", e.id, { split_among: splitWithout(e) })),
+    remove("trip_members", memberIds),
+  ]);
 }
 
 /* ---------- budget and expenses ---------- */
@@ -956,6 +1009,12 @@ export function removeMembers(tripId: string, memberIds: string[]) {
 export function setBudget(tripId: string, budget: number | undefined) {
   patchTrip(tripId, (t) => ({ ...t, budget }));
   persist([update("trips", tripId, { budget: budget ?? null })]);
+}
+
+/** Renames or removes spending categories for this trip (owner only). */
+export function setCategoryLabels(tripId: string, categoryLabels: CategoryLabels) {
+  patchTrip(tripId, (t) => ({ ...t, categoryLabels }));
+  persist([update("trips", tripId, { category_labels: categoryLabels })]);
 }
 
 export type ExpenseInput = Omit<Expense, "id" | "createdAt">;

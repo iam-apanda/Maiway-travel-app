@@ -11,6 +11,7 @@ data collection, a third-party SDK or analytics is added.
 | Budget and expenses | App features | Supabase Postgres | Expense, trip or account deleted |
 | Photos and time taken (GPS removed on the device) | Photo journal | Supabase Storage, private bucket `trip-photos` | Photo, trip or account deleted (kept when the person leaves the trip) |
 | Join requests (name, email; seen by the trip's owner) | Approving who joins a trip | Supabase Postgres | Request answered or cancelled, trip or account deleted |
+| Requests to change an expense (who asked) | Owner approval | Supabase Postgres | Request answered or cancelled; expense, trip or account deleted |
 | Notices (trip, task text, who did it) | Telling members what changed | Supabase Postgres | Notice opened, trip or account deleted |
 | Saved packing lists | App features | Supabase Postgres | List or account deleted |
 | Copy of trips and unsent changes | Offline use | Device, IndexedDB `maiway` | Sign-out or account deleted |

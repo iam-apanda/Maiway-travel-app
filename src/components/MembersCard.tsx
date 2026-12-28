@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Chip, inputClass } from "@/components/ui";
 import { toLocal } from "@/lib/datetime";
-import { memberInUse } from "@/lib/money";
+import { expenseTitle, expensesBlockingRemoval } from "@/lib/money";
 import { addMember, removeMembers, setTravelType } from "@/lib/store";
 import { TRAVEL_TYPE_LABEL } from "@/lib/templates";
-import type { TravelType, Trip } from "@/lib/types";
+import type { Member, TravelType, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
 const TYPES = Object.keys(TRAVEL_TYPE_LABEL) as TravelType[];
@@ -20,7 +20,46 @@ export function MembersCard({ trip }: { trip: Trip }) {
   const [message, setMessage] = useState("");
 
   const others = trip.members.filter((m) => !m.isMe);
-  const used = (id: string) => memberInUse(trip.expenses, id);
+
+  /** Takes people out of the trip and of every split, after asking; says why when that is not possible. */
+  const removePeople = (people: Member[]): boolean => {
+    const ids = people.map((m) => m.id);
+    const names = people.map((m) => m.name).join(", ");
+    const blocking = expensesBlockingRemoval(trip.expenses, ids);
+    if (blocking.length > 0) {
+      const titles = [...new Set(blocking.map((e) => `“${expenseTitle(trip, e)}”`))];
+      const more = titles.length > 3 ? ` và ${titles.length - 3} khoản khác` : "";
+      setMessage(
+        `${names} đang là người trả hoặc người chia duy nhất của ${titles.slice(0, 3).join(", ")}${more}. Sửa hoặc xoá các khoản đó ở tab Chi phí trước.`,
+      );
+      return false;
+    }
+    const shared = trip.expenses.filter((e) => e.splitAmong.some((id) => ids.includes(id))).length;
+    const effect = shared > 0 ? ` ${shared} khoản chi sẽ được chia lại cho những người còn lại.` : "";
+    if (!confirm(`Bỏ ${names} khỏi chuyến đi?${effect}`)) return false;
+    removeMembers(trip.id, ids);
+    return true;
+  };
+
+  const remove = (m: Member) => {
+    setMessage("");
+    removePeople([m]);
+  };
+
+  const chips = (
+    <div className="flex flex-wrap gap-2">
+      {trip.members.map((m) => (
+        <span key={m.id} className="flex items-center gap-1 rounded-full bg-accent-soft py-1.5 pr-2 pl-3 text-sm text-accent">
+          {m.name}
+          {!m.hasAccount && !m.isMe && (
+            <button type="button" aria-label={`Bỏ ${m.name}`} onClick={() => remove(m)} className="-my-1.5 min-h-11 px-2">
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+    </div>
+  );
 
   if (ended || trip.role !== "owner")
     return (
@@ -29,15 +68,25 @@ export function MembersCard({ trip }: { trip: Trip }) {
           <span className="text-muted">Đi cùng: </span>
           {TRAVEL_TYPE_LABEL[trip.travelType]}
         </p>
-        {trip.members.length > 1 && (
-          <p>
-            <span className="text-muted">Thành viên: </span>
-            {trip.members.map((m) => m.name).join(", ")}
+        {trip.members.length > 1 &&
+          (trip.role === "owner" ? (
+            <div className="space-y-2 pt-1">
+              <p className="text-muted">Thành viên</p>
+              {chips}
+            </div>
+          ) : (
+            <p>
+              <span className="text-muted">Thành viên: </span>
+              {trip.members.map((m) => m.name).join(", ")}
+            </p>
+          ))}
+        {ended && (
+          <p className="pt-1 text-xs text-muted">
+            Chuyến đi đã kết thúc nên không thêm người được nữa
+            {trip.role === "owner" && trip.members.length > 1 ? "; bạn vẫn bỏ được người chưa dùng tài khoản" : ""}.
           </p>
         )}
-        {ended && (
-          <p className="pt-1 text-xs text-muted">Chuyến đi đã kết thúc nên không đổi người đi cùng được nữa.</p>
-        )}
+        {message && <p className="rounded-xl bg-warn-soft px-3.5 py-2.5 text-warn">{message}</p>}
       </section>
     );
 
@@ -50,16 +99,7 @@ export function MembersCard({ trip }: { trip: Trip }) {
         return setMessage(
           `${joined.map((m) => m.name).join(", ")} đang dùng chuyến này. Xoá họ ở mục “Cùng dùng chuyến này” trước khi chuyển sang đi một mình.`,
         );
-      const busy = others.filter((m) => used(m.id));
-      if (busy.length > 0)
-        return setMessage(
-          `${busy.map((m) => m.name).join(", ")} đã có trong khoản chi. Sửa hoặc xoá các khoản đó trước khi chuyển sang đi một mình.`,
-        );
-      if (!confirm(`Bỏ ${others.map((m) => m.name).join(", ")} khỏi chuyến đi?`)) return;
-      removeMembers(
-        trip.id,
-        others.map((m) => m.id),
-      );
+      if (!removePeople(others)) return;
     }
     setTravelType(trip.id, type);
   };
@@ -74,13 +114,6 @@ export function MembersCard({ trip }: { trip: Trip }) {
     setName("");
     if (trip.expenses.some((e) => e.category !== "settle"))
       setMessage(`Đã thêm ${n}. Các khoản chi trước đó chưa chia cho ${n}; mở từng khoản ở tab Chi phí để thêm nếu cần.`);
-  };
-
-  const remove = (id: string, memberName: string) => {
-    setMessage("");
-    if (used(id))
-      return setMessage(`${memberName} đã có trong khoản chi. Sửa hoặc xoá các khoản đó trước khi bỏ ${memberName}.`);
-    removeMembers(trip.id, [id]);
   };
 
   return (
@@ -99,18 +132,7 @@ export function MembersCard({ trip }: { trip: Trip }) {
       {trip.travelType !== "solo" && (
         <div>
           <p className="mb-2 text-sm text-muted">Thành viên (dùng để chia chi phí)</p>
-          <div className="mb-3 flex flex-wrap gap-2">
-            {trip.members.map((m) => (
-              <span key={m.id} className="flex items-center gap-1 rounded-full bg-accent-soft py-1.5 pr-2 pl-3 text-sm text-accent">
-                {m.name}
-                {!m.hasAccount && !m.isMe && (
-                  <button type="button" aria-label={`Bỏ ${m.name}`} onClick={() => remove(m.id, m.name)} className="px-1">
-                    ×
-                  </button>
-                )}
-              </span>
-            ))}
-          </div>
+          <div className="mb-3">{chips}</div>
           <div className="flex gap-2">
             <input
               className={inputClass}

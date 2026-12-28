@@ -1,8 +1,8 @@
 import { formatRelative, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries } from "@/lib/itinerary";
-import { formatVnd, totalSpent } from "@/lib/money";
-import type { Notice, NoticeKind, Sharing } from "@/lib/store";
-import type { Trip } from "@/lib/types";
+import { expenseTitle, formatVnd, totalSpent } from "@/lib/money";
+import type { ExpenseRequest, Notice, NoticeKind, Sharing } from "@/lib/store";
+import type { Expense, Trip } from "@/lib/types";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -38,6 +38,8 @@ const NOTICE_TEXT: Record<NoticeKind, (trip: string, n: Notice) => [title: strin
     t,
   ],
   task_assigned: (t, n) => [`Bạn phụ trách: ${n.detail}`, `${n.actor ?? "Chủ chuyến"} giao cho bạn · ${t}`],
+  expense_approved: (t, n) => [`Đã được duyệt: ${n.detail}`, `Chủ chuyến đồng ý thay đổi khoản chi này · ${t}`],
+  expense_declined: (t, n) => [`Không được duyệt: ${n.detail}`, `Chủ chuyến giữ nguyên khoản chi này · ${t}`],
   task_nudge: (t, n) => [`${n.actor ?? "Có người"} giục bạn: ${n.detail}`, t],
 };
 
@@ -47,10 +49,21 @@ const NOTICE_TAB: Partial<Record<NoticeKind, string>> = {
   task_nudge: "tasks",
   photo_deleted: "photos",
   member_left: "info",
+  expense_approved: "money",
+  expense_declined: "money",
 };
 
 /** News about your own place in a trip: only the latest still holds. */
 export const isPlaceNotice = (n: Notice) => !(n.kind in NOTICE_TAB);
+
+/** "Lan xin xoá khoản “Ăn tối”", or who they want taken out of its split. */
+export function requestText(trip: Trip, r: ExpenseRequest, expense: Expense): string {
+  const who = trip.members.find((m) => m.accountId === r.requestedBy)?.name ?? "Một thành viên cũ";
+  const title = expenseTitle(trip, expense);
+  if (!r.removeMembers) return `${who} xin xoá khoản “${title}”`;
+  const out = trip.members.filter((m) => r.removeMembers?.includes(m.id)).map((m) => m.name);
+  return `${who} xin bỏ ${out.join(", ")} khỏi khoản “${title}”`;
+}
 
 /** Requests waiting for this user's answer, then what others did that affects them. */
 export function sharingAlerts(sharing: Sharing, trips: Trip[]): TripAlert[] {
@@ -78,6 +91,18 @@ export function sharingAlerts(sharing: Sharing, trips: Trip[]): TripAlert[] {
             href: `/trips/${t.id}?tab=info`,
           })),
       ),
+    ...sharing.expenseRequests.flatMap((r) => {
+      const trip = trips.find((t) => t.id === r.tripId && t.role === "owner");
+      const expense = trip?.expenses.find((e) => e.id === r.expenseId);
+      if (!trip || !expense) return [];
+      return {
+        ...ask,
+        id: r.id,
+        title: requestText(trip, r, expense),
+        detail: trip.destination || trip.name,
+        href: `/trips/${trip.id}?tab=money`,
+      };
+    }),
     ...sharing.notices
       // Newest first: only the latest news about your place in a trip still holds.
       .filter(

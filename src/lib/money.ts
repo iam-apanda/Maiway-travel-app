@@ -1,7 +1,9 @@
+import { toLocal } from "./datetime";
 import type { Expense, ExpenseCategory, Member, Trip } from "./types";
 
 /** Spending categories in display order ("settle" is not spending). */
-export const SPEND_CATEGORIES: Exclude<ExpenseCategory, "settle">[] = ["stay", "food", "transport", "other"];
+export type SpendCategory = Exclude<ExpenseCategory, "settle">;
+export const SPEND_CATEGORIES: SpendCategory[] = ["stay", "food", "transport", "other"];
 
 export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   stay: "Lưu trú",
@@ -10,6 +12,18 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   other: "Vé, khác",
   settle: "Tất toán",
 };
+
+/** The category's name in this trip: the owner's own name for it, or the built-in one. */
+export function categoryLabel(trip: Trip, c: ExpenseCategory): string {
+  return (c !== "settle" && trip.categoryLabels?.[c]) || EXPENSE_CATEGORY_LABEL[c];
+}
+
+/** Categories the owner has not removed. One that still holds expenses always shows, so the totals add up. */
+export function tripCategories(trip: Trip): SpendCategory[] {
+  return SPEND_CATEGORIES.filter(
+    (c) => trip.categoryLabels?.[c] !== null || trip.expenses.some((e) => e.category === c),
+  );
+}
 
 /** Chart colour per spending category, from the brief's budget chart (Ocean, Aqua, Sky, Sunshine). */
 export const EXPENSE_CATEGORY_COLOR: Record<ExpenseCategory, string> = {
@@ -56,9 +70,21 @@ export function expenseTitle(trip: Trip, e: Expense): string {
 
 export const isSpending = (e: Expense) => e.category !== "settle";
 
-/** True when the member paid for or shares any expense, so removing them would change who owes what. */
-export function memberInUse(expenses: Expense[], memberId: string): boolean {
-  return expenses.some((e) => e.paidBy === memberId || e.splitAmong.includes(memberId));
+/**
+ * Expenses that stop these members from being removed: ones they paid, or that nobody else shares.
+ * Any other expense they share is simply split among the people left.
+ */
+export function expensesBlockingRemoval(expenses: Expense[], memberIds: string[]): Expense[] {
+  return expenses.filter(
+    (e) =>
+      (e.paidBy && memberIds.includes(e.paidBy)) ||
+      (e.splitAmong.length > 0 && e.splitAmong.every((id) => memberIds.includes(id))),
+  );
+}
+
+/** From the first day on, editors need the owner's yes to delete an expense or take someone out of a split. */
+export function needsApproval(trip: Trip): boolean {
+  return trip.role !== "owner" && toLocal(new Date()).slice(0, 10) >= trip.startDate;
 }
 
 export function totalSpent(expenses: Expense[]): number {
