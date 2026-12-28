@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { TransportForm } from "@/components/TransportForm";
+import { SeasonBackground } from "@/components/SceneBackground";
 import { ChevronLeft } from "@/components/icons";
 import { Chip, Field, circleButtonClass, inputClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/datetime";
@@ -62,7 +63,8 @@ export default function NewTripPage() {
   };
 
   return (
-    <main>
+    <main className="[--muted:#35505a]">
+      <SeasonBackground soft />
       <header className="mb-6 flex items-center gap-3 pt-2">
         <Link href="/" aria-label="Quay lại" className={circleButtonClass}>
           <ChevronLeft />

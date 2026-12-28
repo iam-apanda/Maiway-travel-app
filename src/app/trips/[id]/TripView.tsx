@@ -8,12 +8,14 @@ import { PhotosTab } from "@/components/PhotosTab";
 import { ChevronLeft, MapIcon, PencilIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
 import { MembersCard } from "@/components/MembersCard";
+import { DestinationHeader } from "@/components/SceneBackground";
 import { SharingCard, ViewOnlyBar } from "@/components/SharingCard";
 import { TaskAssignee, AssigneeSelect } from "@/components/TaskAssignee";
 import { TransportForm } from "@/components/TransportForm";
 import { TripEditForm } from "@/components/TripEditForm";
 import { Check, Chip, Field, Progress, circleButtonClass, inputClass, primaryButtonClass } from "@/components/ui";
 import { formatDate, formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
+import { destinationType } from "@/lib/destination";
 import { isOngoing, tripDays } from "@/lib/itinerary";
 import { exactTemplate, removePackingTemplate, savePackingTemplate, usePackingTemplates } from "@/lib/packingTemplates";
 import { placeUrl } from "@/lib/maps";
@@ -108,7 +110,9 @@ export default function TripView() {
 
   return (
     <main>
-      <header className="mb-3.5 flex flex-col gap-3.5 pt-2">
+      <DestinationHeader type={destinationType(trip)} />
+      {/* The space under the header leaves the picture in view above the tabs. */}
+      <header className="mb-24 flex flex-col gap-3.5 pt-2 [--muted:#35505a]">
         <div className="flex items-center gap-3">
           <Link ref={setHeaderBack} href="/" aria-label="Về danh sách chuyến đi" className={circleButtonClass}>
             <ChevronLeft />
@@ -152,7 +156,7 @@ export default function TripView() {
           )}
         </div>
         {dayNo > 0 && (
-          <div className="flex flex-col gap-1.5">
+          <div className="glass-panel flex flex-col gap-1.5 rounded-2xl px-3.5 py-2.5">
             <div className="flex justify-between text-xs text-muted">
               <span>Tiến độ chuyến đi</span>
               <span>

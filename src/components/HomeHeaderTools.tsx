@@ -10,7 +10,7 @@ import { dismissNotice } from "@/lib/sharing";
 import { useSharing } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
-/* Tools in the Home header. Both sit on the ocean gradient, so they use glass level 2. */
+/* Tools in the Home header. Both sit on the background picture, so they use glass. */
 
 const TONE_LABEL: Record<TripAlert["tone"], string> = {
   coral: "Gấp",
@@ -54,7 +54,7 @@ export function NotificationsButton({ trips, now }: { trips: Trip[]; now: number
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={alerts.length ? `Thông báo, ${alerts.length} mục` : "Thông báo"}
-        className="glass-2 relative flex size-11 items-center justify-center rounded-full text-white"
+        className="glass-panel relative flex size-11 items-center justify-center rounded-full"
       >
         <BellIcon />
         {alerts.length > 0 && (
@@ -118,10 +118,10 @@ export function NotificationsButton({ trips, now }: { trips: Trip[]; now: number
   );
 }
 
-/** Search field on the gradient (glass level 2, white text). */
+/** Search field on the background picture. */
 export function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="glass-2 flex h-[50px] items-center gap-2.5 rounded-2xl px-3.5 text-white">
+    <label className="glass-panel flex h-[50px] items-center gap-2.5 rounded-2xl px-3.5">
       <SearchIcon />
       <input
         type="search"
@@ -130,7 +130,7 @@ export function SearchField({ value, onChange }: { value: string; onChange: (v: 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && onChange("")}
-        className="min-w-0 flex-1 bg-transparent text-white outline-none placeholder:text-white/85 [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-fg/80 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
