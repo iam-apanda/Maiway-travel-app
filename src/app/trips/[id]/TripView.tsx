@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { DesktopShell } from "@/components/DesktopShell";
 import { ExpensesTab } from "@/components/ExpensesTab";
 import { PhotosTab } from "@/components/PhotosTab";
-import { ChevronLeft, MapIcon, PencilIcon } from "@/components/icons";
+import { ChevronLeft, ChevronRight, MapIcon, PencilIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
 import { MembersCard } from "@/components/MembersCard";
 import { DestinationHeader } from "@/components/SceneBackground";
@@ -364,6 +364,21 @@ function PackingTab({ trip }: { trip: Trip }) {
   const list = trip.packing.filter((p) => !!p.shared === showShared);
   const doneCount = list.filter((p) => p.done).length;
 
+  const [closed, setClosed] = useState<PackingCategory[]>([]);
+  const [picked, setPicked] = useState<PackingCategory | null>(null);
+  const groups = CATEGORY_ORDER.map((cat) => {
+    const items = list.filter((p) => p.category === cat);
+    return { cat, items, done: items.filter((i) => i.done).length };
+  }).filter((g) => g.items.length > 0);
+  // Back to the whole list when the picked group has no items (left).
+  const only = groups.some((g) => g.cat === picked) ? picked : null;
+  const open = (cat: PackingCategory) => setClosed((c) => c.filter((x) => x !== cat));
+  const pick = (cat: PackingCategory) => {
+    setPicked(cat);
+    setCategory(cat);
+    open(cat);
+  };
+
   const toggle = (item: PackingItem) => setPackingDone(trip.id, item.id, !item.done);
   const remove = (itemId: string) => removePackingItem(trip.id, itemId);
   const add = (e: React.FormEvent) => {
@@ -371,6 +386,9 @@ function PackingTab({ trip }: { trip: Trip }) {
     if (!text.trim()) return;
     addPackingItem(trip.id, { text: text.trim(), category, shared: showShared });
     setText("");
+    // Keep the new item in sight.
+    open(category);
+    if (only) setPicked(category);
   };
 
   return (
@@ -393,6 +411,23 @@ function PackingTab({ trip }: { trip: Trip }) {
         </div>
       )}
 
+      {groups.length > 1 && (
+        <div
+          role="group"
+          aria-label="Chọn hạng mục đồ"
+          className="-mx-4 -my-1.5 flex gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] *:shrink-0 lg:mx-0 lg:mt-0 lg:flex-wrap lg:overflow-visible lg:p-0"
+        >
+          <Chip selected={only === null} onClick={() => setPicked(null)}>
+            Tất cả
+          </Chip>
+          {groups.map((g) => (
+            <Chip key={g.cat} selected={only === g.cat} onClick={() => pick(g.cat)}>
+              {CATEGORY_LABEL[g.cat]} {g.done}/{g.items.length}
+            </Chip>
+          ))}
+        </div>
+      )}
+
       {list.length > 0 ? (
         <div>
           <p className="mb-1.5 text-sm text-muted">
@@ -411,30 +446,48 @@ function PackingTab({ trip }: { trip: Trip }) {
         </div>
       )}
 
-      <div className="space-y-5 empty:hidden lg:columns-2 lg:gap-5 xl:columns-3">
-        {CATEGORY_ORDER.map((cat) => {
-          const items = list.filter((p) => p.category === cat);
-          if (items.length === 0) return null;
-          return (
-            <section key={cat} className="break-inside-avoid">
-              <h2 className="mb-2 text-sm font-semibold text-muted">
-                {CATEGORY_LABEL[cat]} · {items.filter((i) => i.done).length}/{items.length}
-              </h2>
-              <ul className="divide-y divide-line overflow-hidden rounded-[20px] card">
-                {items.map((item) => (
-                  <li key={item.id} className="flex items-start gap-3 px-3.5 py-3">
-                    <Check checked={item.done} onChange={() => toggle(item)} label={item.text} />
-                    <span className={`flex-1 ${item.done ? "text-muted line-through" : ""}`}>{item.text}</span>
-                    <button type="button" onClick={() => remove(item.id)} aria-label={`Xoá ${item.text}`} className="-my-2.5 -mr-2 flex size-11 shrink-0 items-center justify-center text-xl text-muted">
-                      ×
+      {groups.length > 0 && (
+        <div className="card divide-y divide-line overflow-hidden rounded-[20px]">
+          {groups
+            .filter((g) => only === null || g.cat === only)
+            .map(({ cat, items, done }) => {
+              const isOpen = !closed.includes(cat);
+              return (
+                <section key={cat}>
+                  <h2>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => (isOpen ? setClosed((c) => [...c, cat]) : open(cat))}
+                      className="flex min-h-13 w-full items-center gap-3 px-3.5 text-left font-semibold transition-colors hover:bg-brand/5"
+                    >
+                      <span className="min-w-0 flex-1">{CATEGORY_LABEL[cat]}</span>
+                      <span className={`text-sm font-medium ${done === items.length ? "text-accent" : "text-muted"}`}>
+                        {done}/{items.length}
+                      </span>
+                      <span className={`text-muted transition-transform ${isOpen ? "-rotate-90" : "rotate-90"}`} aria-hidden>
+                        <ChevronRight />
+                      </span>
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+                  </h2>
+                  {isOpen && (
+                    <ul className="divide-y divide-line border-t border-line">
+                      {items.map((item) => (
+                        <li key={item.id} className="flex items-start gap-3 px-3.5 py-3">
+                          <Check checked={item.done} onChange={() => toggle(item)} label={item.text} />
+                          <span className={`flex-1 ${item.done ? "text-muted line-through" : ""}`}>{item.text}</span>
+                          <button type="button" onClick={() => remove(item.id)} aria-label={`Xoá ${item.text}`} className="-my-2.5 -mr-2 flex size-11 shrink-0 items-center justify-center text-xl text-muted">
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+        </div>
+      )}
 
       <div className={`flex flex-col gap-5 ${sideColumnClass}`}>
         <form onSubmit={add} className="space-y-3 rounded-2xl border border-dashed border-line p-4 lg:bg-card">
