@@ -34,6 +34,14 @@ export function Chip({
 export const circleButtonClass =
   "flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-fg shadow-[0_4px_16px_rgba(22,90,100,0.08)]";
 
+/**
+ * Desktop columns of a trip tab: the content on the left and, with `sideColumnClass`, forms or
+ * totals on the right that stay in view. The parent stacks them itself (flex-col) on phones.
+ */
+export const twoColumnClass =
+  "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[repeat(8,auto)_1fr] lg:gap-x-6 lg:gap-y-0 lg:*:mb-5 lg:*:col-start-1";
+export const sideColumnClass = "lg:col-start-2! lg:row-span-full lg:self-start lg:sticky lg:top-24";
+
 /** Primary button: 48px tall, radius 14, 15px/600, Ocean Aqua with Deep Ink text. */
 export const primaryButtonClass =
   "btn-brand inline-flex h-12 items-center justify-center gap-2 rounded-[14px] px-5 text-[15px] font-semibold disabled:opacity-60";

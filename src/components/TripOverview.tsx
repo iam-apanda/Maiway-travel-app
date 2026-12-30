@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { SettleCard } from "@/components/ExpensesTab";
 import { ChevronRight, PencilIcon, PinIcon, PlaneIcon } from "@/components/icons";
-import { AppIcon, Wordmark } from "@/components/Logo";
 import { IconBadge, Tag } from "@/components/ui";
 import { formatLongDate, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
@@ -14,43 +12,9 @@ import type { Trip } from "@/lib/types";
 
 /**
  * Desktop overview of the trip in focus ("Web · Tổng quan chuyến đi" in the
- * design): sidebar, trip header with key figures, the day's schedule and
- * spending by category. Shown on large screens only; phones keep the home list.
+ * design): trip header with key figures, the day's schedule and spending by
+ * category. Shown on large screens only; phones keep the home list.
  */
-
-function SideLink({ href, active, children }: { href: string; active?: boolean; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`rounded-[14px] px-3 py-2.5 text-sm transition-colors ${
-        active ? "bg-brand/20 font-bold text-ocean" : "font-medium text-muted hover:text-accent"
-      }`}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function Sidebar({ trip, footer }: { trip: Trip; footer?: ReactNode }) {
-  const tab = (t: string) => `/trips/${trip.id}?tab=${t}`;
-  return (
-    <nav className="glass-nav sticky top-6 flex w-[240px] shrink-0 flex-col gap-1.5 self-start rounded-3xl px-3.5 py-6">
-      <span className="flex items-center gap-2.5 px-2.5 pb-[18px]">
-        <AppIcon size={36} />
-        <Wordmark size={28} />
-        <span className="sr-only">Maiway</span>
-      </span>
-      <SideLink href="/" active>
-        Chuyến đi
-      </SideLink>
-      <SideLink href={tab("plan")}>Lịch trình</SideLink>
-      <SideLink href={tab("money")}>Chi phí</SideLink>
-      <SideLink href={tab("info")}>Thành viên</SideLink>
-      {footer && <div className="mt-auto pt-6">{footer}</div>}
-    </nav>
-  );
-}
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
@@ -61,22 +25,7 @@ function Kpi({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function TripOverview({
-  trip,
-  now,
-  sidebarFooter,
-  notifications,
-  children,
-}: {
-  trip: Trip;
-  now: number;
-  /** Bottom of the sidebar, e.g. the sign-out button */
-  sidebarFooter?: ReactNode;
-  /** The notifications bell */
-  notifications?: ReactNode;
-  /** Shown under the overview, e.g. the other trips */
-  children?: ReactNode;
-}) {
+export function TripOverview({ trip, now }: { trip: Trip; now: number }) {
   const expensesReady = useExpensesReady();
   const days = tripDays(trip.startDate, trip.endDate);
   const today = now ? toLocal(new Date(now)).slice(0, 10) : "";
@@ -105,11 +54,8 @@ export function TripOverview({
   }));
 
   return (
-    <div className="flex items-start gap-6">
-      <Sidebar trip={trip} footer={sidebarFooter} />
-
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
-        <div className="flex flex-wrap items-stretch gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex flex-wrap items-stretch gap-5 xl:grid xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           {/* Editorial card: ocean gradient deep at the top, so the status and the outline buttons
               read in white; the trip name sits on a level-1 glass panel in Deep Ink at the light end. */}
           <section className="bg-ocean-deep flex min-h-[250px] flex-[2_1_420px] flex-col justify-between gap-6 rounded-3xl p-3.5 shadow-[0_8px_32px_rgba(22,90,100,0.12)]">
@@ -141,7 +87,6 @@ export function TripOverview({
                     </Link>
                   </>
                 )}
-                {notifications}
               </div>
             </div>
             {/* The whole panel opens the itinerary, where every activity can be edited. */}
@@ -150,9 +95,9 @@ export function TripOverview({
               className="glass-1 flex flex-col gap-2 rounded-[18px] px-[18px] py-3.5 text-fg transition hover:bg-white/95 focus-visible:outline-2 focus-visible:outline-white"
             >
               <div className="flex items-start justify-between gap-3">
-                <h1 className="text-[28px] leading-tight font-extrabold">
+                <h2 className="text-[28px] leading-tight font-extrabold">
                   {trip.destination || trip.name} · {formatShortRange(trip.startDate, trip.endDate)}
-                </h1>
+                </h2>
                 <span className="mt-1.5 flex shrink-0 items-center gap-1 rounded-lg bg-brand/15 px-2.5 py-1 text-[13px] font-semibold text-accent">
                   {trip.role === "member" ? "Xem lịch trình" : "Xem & sửa lịch trình"}
                   <ChevronRight size={14} />
@@ -184,7 +129,7 @@ export function TripOverview({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-start gap-5">
+        <div className="flex flex-wrap items-start gap-5 xl:grid xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           <section className="card flex min-w-0 flex-[3_1_420px] flex-col rounded-3xl px-6 py-5">
             <h2 className="mb-2 text-[17px] font-bold">
               Ngày {dayNo} · {formatLongDate(day)}
@@ -256,9 +201,6 @@ export function TripOverview({
             )}
           </section>
         </div>
-
-        {children}
-      </div>
     </div>
   );
 }

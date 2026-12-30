@@ -23,7 +23,7 @@ export function SyncBanner() {
   return (
     <p
       role="status"
-      className="pointer-events-none fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+80px)] left-4 z-40 max-w-[calc(100vw-7rem)] rounded-xl bg-fg px-3 py-2 text-[13px] font-medium text-white shadow-lg lg:bottom-4"
+      className="pointer-events-none fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+80px)] left-4 z-40 max-w-[calc(100vw-7rem)] rounded-xl bg-fg px-3 py-2 text-[13px] font-medium text-white shadow-lg lg:right-6 lg:bottom-6 lg:left-auto"
     >
       {pending > 0 ? `Đang mất mạng · ${pending} thay đổi sẽ được gửi sau` : "Đang mất mạng · xem bản đã lưu"}
     </p>

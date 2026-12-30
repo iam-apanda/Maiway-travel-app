@@ -45,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full font-sans">
-        {/* Phone-width column; a page whose root has data-wide gets the full desktop width on large screens. */}
+        {/* Phone-width column; a page whose root has data-wide (DesktopShell) gets the full desktop width from 1024px. */}
         <div className="mx-auto min-h-full w-full max-w-md px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] lg:has-[>[data-wide]]:max-w-[1440px] lg:has-[>[data-wide]]:px-6 lg:has-[>[data-wide]]:pt-6">
           {children}
         </div>
