@@ -750,22 +750,38 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
     (a, b) => b.spentOn.localeCompare(a.spentOn) || b.createdAt.localeCompare(a.createdAt),
   );
 
+  const add = () => {
+    setEditing(null);
+    setAdding(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
-    <div className="space-y-3.5 pb-24">
-      {adding && trip.role !== "member" && <ExpenseForm trip={trip} onDone={() => setAdding(false)} />}
+    // Desktop: expenses on the left, budget, categories and repayments on the right.
+    <div className="flex flex-col gap-3.5 pb-24 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:pb-4">
+      <div className="flex flex-col gap-3.5 empty:hidden lg:col-start-1">
+        {adding && trip.role !== "member" && <ExpenseForm trip={trip} onDone={() => setAdding(false)} />}
+        <ApprovalCard trip={trip} />
+      </div>
 
-      <ApprovalCard trip={trip} />
+      <div className="flex flex-col gap-3.5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <BudgetCard trip={trip} />
+        <CategoryTiles trip={trip} />
+        {trip.members.length > 1 && <SettleCard trip={trip} />}
+      </div>
 
-      <BudgetCard trip={trip} />
-
-      <CategoryTiles trip={trip} />
-
-      {trip.members.length > 1 && <SettleCard trip={trip} />}
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-[15px] font-bold">Gần đây</h2>
+      <section className="flex flex-col gap-2 lg:col-start-1">
+        <div className="flex items-center justify-between gap-2 lg:min-h-11">
+          <h2 className="text-[15px] font-bold">Gần đây</h2>
+          {!adding && trip.role !== "member" && (
+            <button type="button" onClick={add} className={`${primaryButtonClass} hidden! lg:inline-flex!`}>
+              <PlusIcon size={18} />
+              Thêm khoản chi
+            </button>
+          )}
+        </div>
         {recent.length === 0 ? (
-          <p className="text-sm text-muted">Chưa có khoản chi nào.{trip.role !== "member" && " Bấm + để ghi khoản đầu tiên."}</p>
+          <p className="text-sm text-muted">Chưa có khoản chi nào.{trip.role !== "member" && " Bấm nút + để ghi khoản đầu tiên."}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {recent.map((e) =>
@@ -790,14 +806,10 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
       </section>
 
       {!adding && trip.role !== "member" && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-md justify-end px-5">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-md justify-end px-5 lg:hidden">
           <button
             type="button"
-            onClick={() => {
-              setEditing(null);
-              setAdding(true);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onClick={add}
             aria-label="Thêm khoản chi"
             className="btn-brand pointer-events-auto flex size-14 items-center justify-center rounded-[18px] shadow-[0_10px_24px_rgba(53,198,200,0.45)]"
           >

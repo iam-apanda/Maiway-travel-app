@@ -71,14 +71,17 @@ export function SeasonBackground({ soft = false }: { soft?: boolean }) {
   );
 }
 
-/** Picture of the destination type at the top of a trip page; fades into the page and scrolls away with it. */
+/**
+ * Picture of the destination type at the top of a trip page; fades into the page and scrolls
+ * away with it. On desktop it is a rounded banner as wide as the trip, behind its header.
+ */
 export function DestinationHeader({ type }: { type: DestinationType }) {
   return (
     <div
       aria-hidden
-      className="absolute top-0 left-1/2 -z-10 h-[340px] w-full max-w-md -translate-x-1/2 overflow-hidden mask-b-from-65%"
+      className="absolute top-0 left-1/2 -z-10 h-[340px] w-full max-w-md -translate-x-1/2 overflow-hidden mask-b-from-65% lg:h-[240px] lg:max-w-none lg:rounded-3xl lg:mask-none"
     >
-      <Picture src={PICTURES[type]} className="object-[50%_45%]" />
+      <Picture src={PICTURES[type]} className="object-[50%_45%] lg:object-[50%_58%]" />
       <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-white/45 to-transparent" />
     </div>
   );

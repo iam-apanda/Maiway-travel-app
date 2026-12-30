@@ -18,14 +18,14 @@ export function SupportContact({ english = false }: { english?: boolean }) {
 
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   return (
-    <main>
+    <main data-wide="" className="lg:mx-auto lg:max-w-3xl">
       <header className="mb-5 flex items-center gap-3 pt-2">
         <Link href="/" aria-label="Về trang chính" className={circleButtonClass}>
           <ChevronLeft />
         </Link>
         <h1 className="text-lg font-bold">{title}</h1>
       </header>
-      <div className="card space-y-6 rounded-[20px] p-5 text-[15px] leading-relaxed [&_h2]:mb-1.5 [&_h2]:text-base [&_h2]:font-bold [&_li]:mt-1 [&_ul]:list-disc [&_ul]:pl-5">
+      <div className="card space-y-6 rounded-[20px] p-5 text-[15px] lg:p-8 leading-relaxed [&_h2]:mb-1.5 [&_h2]:text-base [&_h2]:font-bold [&_li]:mt-1 [&_ul]:list-disc [&_ul]:pl-5">
         <p className="text-sm text-muted">{updated}</p>
         {children}
       </div>

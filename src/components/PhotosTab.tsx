@@ -124,7 +124,7 @@ function Journal({ trip }: { trip: Trip }) {
       </div>
 
       <label
-        className={`btn-brand flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[18px] font-bold ${
+        className={`btn-brand flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[18px] font-bold lg:w-fit lg:px-8 ${
           busy || left <= 0 ? "pointer-events-none opacity-60" : ""
         }`}
       >
@@ -143,7 +143,7 @@ function Journal({ trip }: { trip: Trip }) {
           }}
         />
       </label>
-      <p className="-mt-2 text-center text-xs text-muted">
+      <p className="-mt-2 text-center text-xs text-muted lg:text-left">
         Chụp mới hoặc chọn nhiều ảnh từ thư viện. Ảnh được nén trên máy và bỏ vị trí GPS trước khi tải lên.
       </p>
 
@@ -174,7 +174,7 @@ function Journal({ trip }: { trip: Trip }) {
                 {!day ? "Chưa rõ ngày chụp" : dayNo ? `Ngày ${dayNo} · ${formatDate(day)}` : formatDate(day)}
                 <span className="font-normal text-muted"> · {list.length} ảnh</span>
               </h3>
-              <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+              <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 lg:gap-2.5 xl:grid-cols-7">
                 {list.map((p) => (
                   <li key={p.id}>
                     <button

@@ -9,6 +9,7 @@ import {
   PlusIcon,
   WalletIcon,
 } from "@/components/icons";
+import { DesktopShell } from "@/components/DesktopShell";
 import { DestinationIcon } from "@/components/DestinationIcon";
 import { TripOverview } from "@/components/TripOverview";
 import { NotificationsButton, SearchField, SearchResults } from "@/components/HomeHeaderTools";
@@ -150,6 +151,20 @@ function TripRow({ trip, now }: { trip: Trip; now: number }) {
   );
 }
 
+function TripGroup({ title, trips, now, alone }: { title: string; trips: Trip[]; now: number; alone: boolean }) {
+  if (trips.length === 0) return null;
+  return (
+    <section className="glass-panel flex min-w-0 flex-col gap-2.5 rounded-[28px] p-2.5 lg:flex-1 lg:p-4">
+      <h2 className="px-1 text-lg font-bold">{title}</h2>
+      <div className={`grid grid-cols-1 gap-2.5 ${alone ? "lg:grid-cols-2" : ""}`}>
+        {trips.map((t) => (
+          <TripRow key={t.id} trip={t} now={now} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function NavItem({ href, icon, label, active }: { href: string; icon: ReactNode; label: string; active?: boolean }) {
   return (
     <Link
@@ -258,57 +273,12 @@ export default function Home() {
   }
 
   return (
-    // data-wide lets the layout use the full desktop width for the overview.
-    <main className="pb-28 lg:pb-8" data-wide={focus ? "" : undefined}>
-      {focus && (
-        <div className="hidden lg:block">
-          <TripOverview
-            trip={focus}
-            now={now}
-            notifications={<NotificationsButton trips={trips ?? []} now={now} />}
-            sidebarFooter={
-              <div className="flex flex-col gap-1.5">
-                <Link
-                  href="/trips/new"
-                  className="btn-brand flex h-12 items-center justify-center rounded-[14px] text-[15px] font-semibold"
-                >
-                  + Chuyến đi mới
-                </Link>
-                <SettingsLink />
-              </div>
-            }
-          >
-            <PendingJoins />
-            {(others.length > 0 || past.length > 0) && (
-              <div className="grid grid-cols-2 gap-5">
-                {others.length > 0 && (
-                  <section className="flex flex-col gap-2.5">
-                    <h2 className="text-lg font-bold">Sắp tới</h2>
-                    {others.map((t) => (
-                      <TripRow key={t.id} trip={t} now={now} />
-                    ))}
-                  </section>
-                )}
-                {past.length > 0 && (
-                  <section className="flex flex-col gap-2.5">
-                    <h2 className="text-lg font-bold">Đã đi</h2>
-                    {past.map((t) => (
-                      <TripRow key={t.id} trip={t} now={now} />
-                    ))}
-                  </section>
-                )}
-              </div>
-            )}
-          </TripOverview>
-        </div>
-      )}
-
-      {/* Phone layout; on desktop the overview above replaces it when there is a trip in focus. */}
-      <div className={focus ? "lg:hidden" : undefined}>
+    <DesktopShell active="home">
+      <main className="pb-28 lg:pb-2">
         <SeasonBackground />
         {/* The header sits straight on the sky of the picture: Deep Ink text, glass tools. */}
-        <header className="relative z-10 mb-6 flex flex-col gap-5 px-1 pt-2">
-          <div className="flex items-center justify-between">
+        <header className="relative z-10 mb-6 flex flex-col gap-5 px-1 pt-2 lg:mb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+          <div className="flex items-center justify-between lg:hidden">
             <span className="flex items-center">
               <Logo size={22} />
               <span className="sr-only">Maiway</span>
@@ -320,18 +290,29 @@ export default function Home() {
             <h1 className="text-[30px] leading-[1.15] font-extrabold tracking-[-0.025em]">Mình đi đâu tiếp nhỉ?</h1>
             <span className="text-sm font-medium">{subtitle}</span>
           </div>
-          {trips && trips.length > 0 && <SearchField value={query} onChange={setQuery} />}
+          <div className="flex items-center gap-3 lg:w-[420px]">
+            {trips && trips.length > 0 && (
+              <div className="min-w-0 flex-1">
+                <SearchField value={query} onChange={setQuery} />
+              </div>
+            )}
+            {trips && (
+              <div className="ml-auto hidden lg:block">
+                <NotificationsButton trips={trips} now={now} />
+              </div>
+            )}
+          </div>
         </header>
 
         <PendingJoins />
         {trips === null ? (
           <p className="font-medium">Đang tải…</p>
         ) : searching ? (
-          <div className="glass-panel rounded-[28px] p-2.5">
+          <div className="glass-panel rounded-[28px] p-2.5 lg:p-4">
             <SearchResults trips={trips} query={query} />
           </div>
         ) : trips.length === 0 ? (
-          <div className="glass-1 rounded-3xl p-8 text-center">
+          <div className="glass-1 rounded-3xl p-8 text-center lg:py-16">
             <p className="font-semibold">Chưa có chuyến đi nào</p>
             <p className="serif mt-1 text-lg text-accent">Thế giới đang chờ. Mình đi đâu nhỉ?</p>
             <p className="mt-1 text-sm text-muted">
@@ -345,39 +326,32 @@ export default function Home() {
             </Link>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 lg:gap-5">
             {focus && (
-              <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5">
-                <h2 className="px-1 text-lg font-bold">{isOngoing(focus, now) ? "Chuyến đang đi" : "Chuyến sắp tới"}</h2>
-                <UpcomingCard trip={focus} now={now} />
-                <StatTiles trip={focus} />
-              </section>
+              <>
+                <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5 lg:hidden">
+                  <h2 className="px-1 text-lg font-bold">{isOngoing(focus, now) ? "Chuyến đang đi" : "Chuyến sắp tới"}</h2>
+                  <UpcomingCard trip={focus} now={now} />
+                  <StatTiles trip={focus} />
+                </section>
+                <div className="hidden lg:block">
+                  <TripOverview trip={focus} now={now} />
+                </div>
+              </>
             )}
 
-            {others.length > 0 && (
-              <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5">
-                <h2 className="px-1 text-lg font-bold">Sắp tới</h2>
-                {others.map((t) => (
-                  <TripRow key={t.id} trip={t} now={now} />
-                ))}
-              </section>
-            )}
-
-            {past.length > 0 && (
-              <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5">
-                <h2 className="px-1 text-lg font-bold">Đã đi</h2>
-                {past.map((t) => (
-                  <TripRow key={t.id} trip={t} now={now} />
-                ))}
-              </section>
-            )}
+            {/* Side by side on desktop; one group alone takes the whole row, in two columns. */}
+            <div className="flex flex-col gap-4 empty:hidden lg:flex-row lg:items-start lg:gap-5">
+              <TripGroup title="Sắp tới" trips={others} now={now} alone={past.length === 0} />
+              <TripGroup title="Đã đi" trips={past} now={now} alone={others.length === 0} />
+            </div>
           </div>
         )}
-        <SettingsLink className="glass-1 mx-auto mt-6 w-fit rounded-full px-5" />
-      </div>
-      <div className={focus ? "lg:hidden" : undefined}>
-        <BottomNav focus={focus} />
-      </div>
-    </main>
+        <SettingsLink className="glass-1 mx-auto mt-6 w-fit rounded-full px-5 lg:hidden" />
+        <div className="lg:hidden">
+          <BottomNav focus={focus} />
+        </div>
+      </main>
+    </DesktopShell>
   );
 }

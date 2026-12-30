@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
+import { DesktopShell } from "@/components/DesktopShell";
 import { PhoneLoginButton } from "@/components/PhoneLoginButton";
 import { circleButtonClass, Field, inputClass } from "@/components/ui";
 import { forgetAccount, unsentChanges } from "@/lib/store";
@@ -46,44 +47,46 @@ export default function SettingsView() {
   };
 
   return (
-    <main className="space-y-6">
-      <header className="flex items-center gap-3 pt-2">
-        <Link href="/" aria-label="Về danh sách chuyến đi" className={circleButtonClass}>
-          <ChevronLeft />
-        </Link>
-        <h1 className="text-lg font-bold">Cài đặt</h1>
-      </header>
-
-      <section>
-        <h2 className="mb-2 text-sm font-semibold text-muted">Tài khoản</h2>
-        <div className="card divide-y divide-line rounded-[20px]">
-          {email && <p className="truncate px-4 py-3 text-sm text-muted">{email}</p>}
-          <PhoneLoginButton className="min-h-12 w-full px-4 text-left" />
-          <button type="button" onClick={signOut} disabled={busy} className={`${rowClass} disabled:opacity-60`}>
-            {busy ? "Đang đăng xuất…" : "Đăng xuất"}
-          </button>
-        </div>
-        {error && (
-          <p role="alert" className="mt-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
-            {error}
-          </p>
-        )}
-      </section>
-
-      <section>
-        <h2 className="mb-2 text-sm font-semibold text-muted">Về Maiway</h2>
-        <div className="card divide-y divide-line rounded-[20px]">
-          <Link href="/privacy" className={rowClass}>
-            Quyền riêng tư <ChevronRight />
+    <DesktopShell active="settings">
+      <main className="space-y-6 lg:max-w-2xl">
+        <header className="flex items-center gap-3 pt-2">
+          <Link href="/" aria-label="Về danh sách chuyến đi" className={`${circleButtonClass} lg:hidden`}>
+            <ChevronLeft />
           </Link>
-          <Link href="/terms" className={rowClass}>
-            Điều khoản sử dụng <ChevronRight />
-          </Link>
-        </div>
-      </section>
+          <h1 className="text-lg font-bold lg:text-[28px] lg:font-extrabold">Cài đặt</h1>
+        </header>
 
-      <DeleteAccount />
-    </main>
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-muted">Tài khoản</h2>
+          <div className="card divide-y divide-line rounded-[20px]">
+            {email && <p className="truncate px-4 py-3 text-sm text-muted">{email}</p>}
+            <PhoneLoginButton className="min-h-12 w-full px-4 text-left" />
+            <button type="button" onClick={signOut} disabled={busy} className={`${rowClass} disabled:opacity-60`}>
+              {busy ? "Đang đăng xuất…" : "Đăng xuất"}
+            </button>
+          </div>
+          {error && (
+            <p role="alert" className="mt-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+              {error}
+            </p>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-muted">Về Maiway</h2>
+          <div className="card divide-y divide-line rounded-[20px]">
+            <Link href="/privacy" className={rowClass}>
+              Quyền riêng tư <ChevronRight />
+            </Link>
+            <Link href="/terms" className={rowClass}>
+              Điều khoản sử dụng <ChevronRight />
+            </Link>
+          </div>
+        </section>
+
+        <DeleteAccount />
+      </main>
+    </DesktopShell>
   );
 }
 

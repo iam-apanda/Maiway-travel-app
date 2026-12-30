@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PinIcon, PlaneIcon, PlusIcon } from "@/components/icons";
 import { ItineraryImport } from "@/components/ItineraryImport";
-import { Chip, Field, IconBadge, inputClass } from "@/components/ui";
+import { Chip, Field, IconBadge, inputClass, sideColumnClass, twoColumnClass } from "@/components/ui";
 import { formatDate, shiftHours, toLocal } from "@/lib/datetime";
 import {
   DAY_END,
@@ -342,62 +342,73 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
         })}
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <p className="text-muted">
-          {entries.length} mục · {gaps.length} khoảng trống ({DAY_START}–{DAY_END})
-        </p>
-        {route && (
-          <a href={route} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-accent">
-            Tuyến cả ngày ↗
-          </a>
+      {/* Desktop: the day on the left, adding and importing beside it. */}
+      <div className={`flex flex-col gap-4 ${canEdit ? twoColumnClass : ""}`}>
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <p className="text-muted">
+            {entries.length} mục · {gaps.length} khoảng trống ({DAY_START}–{DAY_END})
+          </p>
+          {route && (
+            <a href={route} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-accent">
+              Tuyến cả ngày ↗
+            </a>
+          )}
+        </div>
+
+        {canEdit && draft && !draft.editingId && (
+          <div className={sideColumnClass}>
+            <ItineraryForm trip={trip} initial={draft} onDone={() => setDraft(null)} />
+          </div>
+        )}
+
+        <ul className="space-y-3">
+          {rows.map((r) => {
+            if (r.gap) return <GapCard key={`gap-${r.gap.start}`} gap={r.gap} onPlan={canEdit ? () => planGap(r.gap!) : undefined} />;
+            const e = r.entry!;
+            if (canEdit && draft?.editingId === e.id)
+              return (
+                <li key={e.id}>
+                  <ItineraryForm trip={trip} initial={draft} onDone={() => setDraft(null)} />
+                </li>
+              );
+            return (
+              <EntryCard
+                key={e.id}
+                trip={trip}
+                entry={e}
+                previousPlace={previousPlace.get(e.id)}
+                onEdit={canEdit ? (item) => setDraft(draftFromItem(item)) : undefined}
+              />
+            );
+          })}
+        </ul>
+
+        {canEdit && importing && !(draft && !draft.editingId) && (
+          <div className={sideColumnClass}>
+            <ItineraryImport trip={trip} onClose={() => setImporting(false)} />
+          </div>
+        )}
+
+        {canEdit && !draft && !importing && (
+          <div className={`space-y-1 ${sideColumnClass}`}>
+            <button
+              type="button"
+              onClick={addNew}
+              className="btn-brand flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold"
+            >
+              <PlusIcon size={18} />
+              Thêm hoạt động
+            </button>
+            <button
+              type="button"
+              onClick={() => setImporting(true)}
+              className="min-h-11 w-full text-sm font-semibold text-accent"
+            >
+              Nhập nhiều hoạt động từ Excel / CSV
+            </button>
+          </div>
         )}
       </div>
-
-      {canEdit && draft && !draft.editingId && <ItineraryForm trip={trip} initial={draft} onDone={() => setDraft(null)} />}
-
-      <ul className="space-y-3">
-        {rows.map((r) => {
-          if (r.gap) return <GapCard key={`gap-${r.gap.start}`} gap={r.gap} onPlan={canEdit ? () => planGap(r.gap!) : undefined} />;
-          const e = r.entry!;
-          if (canEdit && draft?.editingId === e.id)
-            return (
-              <li key={e.id}>
-                <ItineraryForm trip={trip} initial={draft} onDone={() => setDraft(null)} />
-              </li>
-            );
-          return (
-            <EntryCard
-              key={e.id}
-              trip={trip}
-              entry={e}
-              previousPlace={previousPlace.get(e.id)}
-              onEdit={canEdit ? (item) => setDraft(draftFromItem(item)) : undefined}
-            />
-          );
-        })}
-      </ul>
-
-      {canEdit && importing && <ItineraryImport trip={trip} onClose={() => setImporting(false)} />}
-
-      {canEdit && !draft && !importing && (
-        <div className="space-y-1">
-          <button
-            type="button"
-            onClick={addNew}
-            className="btn-brand flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold"
-          >
-            <PlusIcon size={18} />
-            Thêm hoạt động
-          </button>
-          <button
-            type="button"
-            onClick={() => setImporting(true)}
-            className="min-h-11 w-full text-sm font-semibold text-accent"
-          >
-            Nhập nhiều hoạt động từ Excel / CSV
-          </button>
-        </div>
-      )}
     </div>
   );
 }
