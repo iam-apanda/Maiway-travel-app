@@ -34,7 +34,7 @@ const PICTURES: Record<CalendarScene | DestinationType, StaticImageData> = {
   heritage,
 };
 
-function Picture({ src, className }: { src: StaticImageData; className: string }) {
+function Picture({ src, className, lazy = false }: { src: StaticImageData; className: string; lazy?: boolean }) {
   return (
     // unoptimized: already compressed, and /_next/static files are the ones sw.js keeps for offline use.
     <Image
@@ -43,8 +43,8 @@ function Picture({ src, className }: { src: StaticImageData; className: string }
       alt=""
       fill
       unoptimized
-      loading="eager"
-      fetchPriority="high"
+      loading={lazy ? "lazy" : "eager"}
+      fetchPriority={lazy ? "auto" : "high"}
       placeholder="blur"
       className={`object-cover ${className}`}
     />
@@ -72,17 +72,27 @@ export function SeasonBackground({ soft = false }: { soft?: boolean }) {
 }
 
 /**
- * Picture of the destination type at the top of a trip page; fades into the page and scrolls
- * away with it. On desktop it is a rounded banner as wide as the trip, behind its header.
+ * Picture of the destination type on a trip page. On phones it fills the screen and stays still
+ * while the glass sheet scrolls over it; the crop keeps the open sky behind the trip's name.
+ * On desktop it is a rounded banner as wide as the trip, behind its header.
  */
 export function DestinationHeader({ type }: { type: DestinationType }) {
   return (
     <div
       aria-hidden
-      className="absolute top-0 left-1/2 -z-10 h-[340px] w-full max-w-md -translate-x-1/2 overflow-hidden mask-b-from-65% lg:h-[240px] lg:max-w-none lg:rounded-3xl lg:mask-none"
+      className="fixed inset-0 -z-10 overflow-hidden lg:absolute lg:bottom-auto lg:h-[240px] lg:rounded-3xl"
     >
-      <Picture src={PICTURES[type]} className="object-[50%_45%] lg:object-[50%_58%]" />
-      <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-white/45 to-transparent" />
+      <Picture src={PICTURES[type]} className="object-[50%_25%] lg:object-[50%_58%]" />
+      <div className="absolute inset-x-0 top-0 h-[42%] bg-linear-to-b from-white/35 via-white/20 via-60% to-transparent lg:h-28 lg:from-white/45 lg:via-transparent" />
     </div>
+  );
+}
+
+/** The destination picture filling a trip card; the card is `relative overflow-hidden`. */
+export function DestinationPicture({ type, className }: { type: DestinationType; className: string }) {
+  return (
+    <span aria-hidden className="absolute inset-0">
+      <Picture src={PICTURES[type]} className={className} lazy />
+    </span>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import {
   CalendarIcon,
   ChecklistIcon,
@@ -14,12 +14,12 @@ import { DestinationIcon } from "@/components/DestinationIcon";
 import { TripOverview } from "@/components/TripOverview";
 import { NotificationsButton, SearchField, SearchResults } from "@/components/HomeHeaderTools";
 import { Logo } from "@/components/Logo";
-import { SeasonBackground } from "@/components/SceneBackground";
-import { Tag } from "@/components/ui";
+import { DestinationPicture, SeasonBackground } from "@/components/SceneBackground";
+import { PlaceTag, Tag } from "@/components/ui";
 import { formatVndShort, totalSpent } from "@/lib/money";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
-import { DESTINATION_SHORT, destinationType } from "@/lib/destination";
-import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
+import { DESTINATION_ACCENT, DESTINATION_SHORT, type DestinationType, destinationType } from "@/lib/destination";
+import { isOngoing, nextEntry, tripDays, tripStatus } from "@/lib/itinerary";
 import { cancelJoin } from "@/lib/sharing";
 import { useSharing, useTrips } from "@/lib/store";
 import { TRAVEL_TYPE_LABEL } from "@/lib/templates";
@@ -39,16 +39,6 @@ function greeting(now: number) {
   if (h < 14) return "Chào buổi trưa";
   if (h < 18) return "Chào buổi chiều";
   return "Chào buổi tối";
-}
-
-/** The next planned item (activity or transport leg) after `now`. */
-function nextEntry(trip: Trip, now: number) {
-  const nowText = toLocal(new Date(now));
-  for (const day of tripDays(trip.startDate, trip.endDate)) {
-    const next = dayEntries(trip, day).find((e) => e.start > nowText);
-    if (next) return next;
-  }
-  return undefined;
 }
 
 /* ---------- pieces ---------- */
@@ -90,34 +80,37 @@ function statusTag(trip: Trip, now: number) {
   return null;
 }
 
-/** Upcoming trip: solid white card with a destination thumbnail and the Aqua → Deep Ocean progress bar. */
+const placeStyle = (type: DestinationType) => ({ "--place": DESTINATION_ACCENT[type] }) as CSSProperties;
+
+/** Upcoming trip on phones: its place fills the card, with the name and tasks on clear glass. */
 function UpcomingCard({ trip, now }: { trip: Trip; now: number }) {
-  const ongoing = isOngoing(trip, now);
+  const type = destinationType(trip);
   const next = nextEntry(trip, now);
   const tasksDone = trip.tasks.filter((t) => t.done).length;
   const pct = trip.tasks.length ? Math.round((tasksDone / trip.tasks.length) * 100) : 0;
 
   return (
     <Link
-      href={`/trips/${trip.id}${ongoing ? "?tab=plan" : ""}`}
-      className="card flex items-center gap-3.5 rounded-[20px] p-3 active:scale-[0.99]"
+      href={`/trips/${trip.id}`}
+      style={placeStyle(type)}
+      className="relative flex h-[300px] flex-col items-start justify-between overflow-hidden rounded-[28px] p-2.5 shadow-[0_8px_32px_rgba(22,90,100,0.14)] active:scale-[0.99]"
     >
-      <DestinationIcon type={destinationType(trip)} size={84} />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="flex items-center justify-between gap-2">
-          <b className="truncate text-[17px]">{trip.destination || trip.name}</b>
-          {statusTag(trip, now)}
-        </span>
+      <DestinationPicture type={type} className="object-[50%_74%]" />
+      <span className="relative flex p-1">
+        <PlaceTag>{tripStatus(trip, now)}</PlaceTag>
+      </span>
+      <span className="flex w-full flex-col gap-1 rounded-[20px] px-3.5 py-3 glass-clear">
+        <b className="truncate text-[22px] leading-7 font-extrabold">{trip.destination || trip.name}</b>
         <span className="truncate text-[13px] text-muted">
-          {next
+          {next && isOngoing(trip, now)
             ? `Tiếp theo ${next.start.slice(11, 16)} · ${next.title}`
             : `${shortRange(trip.startDate, trip.endDate)} · ${trip.members.length} người · ${
                 trip.destination ? trip.name : TRAVEL_TYPE_LABEL[trip.travelType]
               }`}
         </span>
-        <span className="flex items-center gap-2">
+        <span className="mt-0.5 flex items-center gap-2">
           <span className="h-1.5 flex-1 rounded-full bg-line" aria-hidden>
-            <span className="bar-brand block h-1.5 rounded-full" style={{ width: `${pct}%` }} />
+            <span className="block h-1.5 rounded-full bg-ocean" style={{ width: `${pct}%` }} />
           </span>
           <b className="text-xs">
             Việc {tasksDone}/{trip.tasks.length}
@@ -128,25 +121,41 @@ function UpcomingCard({ trip, now }: { trip: Trip; now: number }) {
   );
 }
 
+/** A trip in a list: a picture tile on phones, a white row on desktop. */
 function TripRow({ trip, now }: { trip: Trip; now: number }) {
   const overdue = trip.tasks.filter(
     (t) => !t.done && t.dueAt && parseLocal(t.dueAt).getTime() < now,
   ).length;
   const type = destinationType(trip);
+  const name = trip.destination || trip.name;
+  const range = shortRange(trip.startDate, trip.endDate);
 
   return (
     <Link
       href={`/trips/${trip.id}`}
-      className="card flex items-center gap-3.5 rounded-[20px] p-3 active:scale-[0.99]"
+      style={placeStyle(type)}
+      className="active:scale-[0.99] max-lg:relative max-lg:flex max-lg:h-[200px] max-lg:flex-col max-lg:items-start max-lg:justify-between max-lg:overflow-hidden max-lg:rounded-[22px] max-lg:p-2 max-lg:odd:last:col-span-2 lg:flex lg:items-center lg:gap-3.5 lg:rounded-[20px] lg:p-3 lg:card"
     >
-      <DestinationIcon type={type} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[17px] font-bold">{trip.destination || trip.name}</p>
-        <p className="truncate text-[13px] text-muted">
-          {shortRange(trip.startDate, trip.endDate)} · {trip.members.length} người · {DESTINATION_SHORT[type]}
-        </p>
-      </div>
-      {overdue > 0 ? <Tag tone="coral">{overdue} quá hạn</Tag> : statusTag(trip, now)}
+      <span className="contents lg:hidden">
+        <DestinationPicture type={type} className="object-[50%_84%]" />
+        <span className="relative flex p-0.5">
+          {overdue > 0 ? <Tag tone="coral">{overdue} quá hạn</Tag> : <PlaceTag>{tripStatus(trip, now)}</PlaceTag>}
+        </span>
+        <span className="block w-full rounded-2xl px-3 py-2 glass-clear">
+          <b className="block truncate text-[17px] leading-6">{name}</b>
+          <span className="block truncate text-[13px] text-muted">{range}</span>
+        </span>
+      </span>
+      <span className="hidden lg:contents">
+        <DestinationIcon type={type} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[17px] font-bold">{name}</span>
+          <span className="block truncate text-[13px] text-muted">
+            {range} · {trip.members.length} người · {DESTINATION_SHORT[type]}
+          </span>
+        </span>
+        {overdue > 0 ? <Tag tone="coral">{overdue} quá hạn</Tag> : statusTag(trip, now)}
+      </span>
     </Link>
   );
 }
@@ -156,7 +165,7 @@ function TripGroup({ title, trips, now, alone }: { title: string; trips: Trip[];
   return (
     <section className="glass-panel flex min-w-0 flex-col gap-2.5 rounded-[28px] p-2.5 lg:flex-1 lg:p-4">
       <h2 className="px-1 text-lg font-bold">{title}</h2>
-      <div className={`grid grid-cols-1 gap-2.5 ${alone ? "lg:grid-cols-2" : ""}`}>
+      <div className={`grid grid-cols-2 gap-2.5 ${alone ? "" : "lg:grid-cols-1"}`}>
         {trips.map((t) => (
           <TripRow key={t.id} trip={t} now={now} />
         ))}
@@ -329,8 +338,8 @@ export default function Home() {
           <div className="flex flex-col gap-4 lg:gap-5">
             {focus && (
               <>
-                <section className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-2.5 lg:hidden">
-                  <h2 className="px-1 text-lg font-bold">{isOngoing(focus, now) ? "Chuyến đang đi" : "Chuyến sắp tới"}</h2>
+                <section className="flex flex-col gap-2.5 lg:hidden">
+                  <h2 className="sr-only">{isOngoing(focus, now) ? "Chuyến đang đi" : "Chuyến sắp tới"}</h2>
                   <UpcomingCard trip={focus} now={now} />
                   <StatTiles trip={focus} />
                 </section>

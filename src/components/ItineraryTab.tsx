@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PinIcon, PlaneIcon, PlusIcon } from "@/components/icons";
+import { ChevronRight, PinIcon, PlaneIcon, PlusIcon } from "@/components/icons";
 import { ItineraryImport } from "@/components/ItineraryImport";
 import { Chip, Field, IconBadge, inputClass, sideColumnClass, twoColumnClass } from "@/components/ui";
 import { formatDate, shiftHours, toLocal } from "@/lib/datetime";
@@ -11,6 +11,7 @@ import {
   dayEntries,
   findGaps,
   formatDuration,
+  nextEntry,
   tripDays,
   type Gap,
   type TimelineEntry,
@@ -168,15 +169,22 @@ function EntryCard({
   trip,
   entry,
   previousPlace,
+  open,
+  onToggle,
   onEdit,
 }: {
   trip: Trip;
   entry: TimelineEntry;
   previousPlace?: string;
+  /** Phones show the links and actions of one entry at a time; desktop always shows them. */
+  open: boolean;
+  onToggle: () => void;
   /** Unset when the user may only view */
   onEdit?: (item: ItineraryItem) => void;
 }) {
   const showLeg = previousPlace && entry.place && previousPlace !== entry.place;
+  const ownerLeg = entry.source === "transport" && trip.role === "owner";
+  const hasMore = !!entry.place || !!(entry.item && onEdit) || ownerLeg;
   return (
     <li className="relative">
       {showLeg && (
@@ -184,7 +192,7 @@ function EntryCard({
           href={directionsUrl(entry.place, previousPlace)}
           target="_blank"
           rel="noreferrer"
-          className="ml-14 inline-flex min-h-11 items-center pl-1 text-xs font-medium text-accent"
+          className="ml-14 hidden min-h-11 items-center pl-1 text-xs font-medium text-accent lg:inline-flex"
         >
           ↓ Đường đi từ điểm trước
         </a>
@@ -195,21 +203,37 @@ function EntryCard({
           <span className="journey-line mt-1.5 min-h-5 w-0.5 flex-1" aria-hidden />
         </div>
         <div
-          className={`card min-w-0 flex-1 rounded-[20px] p-3.5 ${
-            entry.isFixed ? "ring-1 ring-brand-strong" : ""
-          } flex items-start gap-3`}
+          className={`flex min-w-0 flex-1 items-start gap-3 max-lg:border-b max-lg:border-line max-lg:py-3 lg:rounded-[20px] lg:p-3.5 lg:card ${
+            entry.isFixed ? "lg:ring-1 lg:ring-brand-strong" : ""
+          }`}
         >
-          <IconBadge>{entry.source === "transport" ? <PlaneIcon /> : <PinIcon />}</IconBadge>
+          <span className="hidden lg:block">
+            <IconBadge>{entry.source === "transport" ? <PlaneIcon /> : <PinIcon />}</IconBadge>
+          </span>
           <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-2">
+          <div className="relative flex items-start gap-2">
             <p className="min-w-0 flex-1 font-semibold">{entry.title}</p>
             <span
               className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold ${
-                entry.isFixed ? "bg-brand/15 text-accent" : "bg-line text-muted"
+                entry.isFixed ? "bg-brand/15 text-accent max-lg:bg-place" : "bg-line text-muted max-lg:hidden"
               }`}
             >
               {entry.isFixed ? "Cố định" : "Linh hoạt"}
             </span>
+            {hasMore && (
+              <button
+                type="button"
+                onClick={onToggle}
+                aria-expanded={open}
+                aria-label={`${open ? "Thu gọn" : "Xem thêm"} ${entry.title}`}
+                // The tap area is the whole title line and the time under it.
+                className="shrink-0 text-muted before:absolute before:-inset-x-1 before:-top-3 before:-bottom-5 before:content-[''] lg:hidden"
+              >
+                <span className={`block transition-transform ${open ? "-rotate-90" : "rotate-90"}`} aria-hidden>
+                  <ChevronRight />
+                </span>
+              </button>
+            )}
           </div>
           <p className="text-xs text-muted">
             {time(entry.start)}–{time(entry.end)}
@@ -220,16 +244,26 @@ function EntryCard({
               href={placeUrl(entry.place)}
               target="_blank"
               rel="noreferrer"
-              className="mt-1 block truncate text-sm text-accent underline-offset-2 hover:underline"
+              className={`mt-1 truncate text-sm text-accent underline-offset-2 hover:underline lg:block ${open ? "block" : "hidden"}`}
             >
               {entry.place}
             </a>
           )}
           {entry.item?.note && <p className="mt-1 text-sm text-muted">{entry.item.note}</p>}
-          <div className="mt-1 -mb-2 flex flex-wrap gap-x-5 text-sm">
+          <div className={`mt-1 -mb-2 flex-wrap gap-x-5 text-sm lg:flex ${open ? "flex" : "hidden"}`}>
             {entry.place && (
               <a href={directionsUrl(entry.place)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent">
                 Chỉ đường
+              </a>
+            )}
+            {showLeg && (
+              <a
+                href={directionsUrl(entry.place, previousPlace)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center font-medium text-accent lg:hidden"
+              >
+                Từ điểm trước
               </a>
             )}
             {entry.item && onEdit && (
@@ -248,7 +282,7 @@ function EntryCard({
                 </button>
               </>
             )}
-            {entry.source === "transport" && trip.role === "owner" && (
+            {ownerLeg && (
               <span className="inline-flex min-h-11 items-center text-xs text-muted">Sửa ở tab Chuyến đi</span>
             )}
           </div>
@@ -262,15 +296,18 @@ function EntryCard({
 function GapCard({ gap, onPlan }: { gap: Gap; onPlan?: () => void }) {
   return (
     <li className="flex gap-3">
-      <div className="w-11 shrink-0 pt-3 text-center text-[13px] text-muted tabular-nums">{time(gap.start)}</div>
+      <div className="w-11 shrink-0 pt-3 text-center text-[13px] text-muted tabular-nums max-lg:pt-5.5">{time(gap.start)}</div>
       <button
         type="button"
         onClick={onPlan}
         disabled={!onPlan}
-        className="flex-1 rounded-[20px] border border-dashed border-warn/60 bg-warn-soft/80 p-3 text-left"
+        className="flex-1 border border-dashed p-3 text-left max-lg:my-2.5 max-lg:rounded-2xl max-lg:border-muted/60 lg:rounded-[20px] lg:border-warn/60 lg:bg-warn-soft/80"
       >
-        <p className="text-sm font-semibold text-warn">Trống {formatDuration(gap.minutes)}</p>
-        <p className="text-xs text-muted">
+        <p className="text-sm font-semibold max-lg:text-muted lg:text-warn">
+          Trống {formatDuration(gap.minutes)}
+          {onPlan && <span className="font-medium lg:hidden"> · Mình rẽ vào đâu nhé?</span>}
+        </p>
+        <p className="hidden text-xs text-muted lg:block">
           {time(gap.start)}–{time(gap.end)}
           {onPlan && " · Chạm để lên kế hoạch"}
         </p>
@@ -281,15 +318,18 @@ function GapCard({ gap, onPlan }: { gap: Gap; onPlan?: () => void }) {
 
 /* ---------- tab ---------- */
 
-export function ItineraryTab({ trip }: { trip: Trip }) {
+export function ItineraryTab({ trip, initialDay }: { trip: Trip; initialDay?: string }) {
   const now = useNow();
   const canEdit = trip.role !== "member";
   const days = tripDays(trip.startDate, trip.endDate);
   const today = now ? toLocal(new Date(now)).slice(0, 10) : "";
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialDay ?? null);
   const day = picked && days.includes(picked) ? picked : days.includes(today) ? today : days[0];
   const [draft, setDraft] = useState<Draft | null>(null);
   const [importing, setImporting] = useState(false);
+  // Phones: the entry whose links and actions show, the next one until another is tapped.
+  const [tapped, setTapped] = useState<string | null>();
+  const openId = tapped === undefined && now ? nextEntry(trip, now)?.id : tapped;
 
   const entries = dayEntries(trip, day);
   const gaps = findGaps(entries, day);
@@ -317,8 +357,8 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
   });
 
   return (
-    <div className="space-y-4">
-      <div className="glass-nav flex gap-2 overflow-x-auto rounded-[20px] p-1.5">
+    <div className="space-y-4 max-lg:pb-18">
+      <div className="flex gap-2 overflow-x-auto max-lg:[scrollbar-width:none] lg:rounded-[20px] lg:p-1.5 lg:glass-nav">
         {days.map((d, i) => {
           const busy = dayEntries(trip, d).length;
           return (
@@ -331,12 +371,12 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
               }}
               aria-pressed={d === day}
               className={`min-w-[92px] flex-1 shrink-0 rounded-[15px] px-3 py-2 text-center ${
-                d === day ? "bg-brand text-on-brand" : "text-muted"
+                d === day ? "bg-brand text-on-brand max-lg:bg-place" : "text-muted"
               }`}
             >
-              <span className="block text-xs opacity-80">Ngày {i + 1}</span>
+              <span className="block text-xs lg:opacity-80">Ngày {i + 1}</span>
               <span className="block text-[15px] font-bold">{formatDate(d)}</span>
-              <span className="block text-xs opacity-80">{busy ? `${busy} mục` : "trống"}</span>
+              <span className="block text-xs lg:opacity-80">{busy ? `${busy} mục` : "trống"}</span>
             </button>
           );
         })}
@@ -361,7 +401,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
           </div>
         )}
 
-        <ul className="space-y-3">
+        <ul className="lg:space-y-3">
           {rows.map((r) => {
             if (r.gap) return <GapCard key={`gap-${r.gap.start}`} gap={r.gap} onPlan={canEdit ? () => planGap(r.gap!) : undefined} />;
             const e = r.entry!;
@@ -377,6 +417,8 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
                 trip={trip}
                 entry={e}
                 previousPlace={previousPlace.get(e.id)}
+                open={openId === e.id}
+                onToggle={() => setTapped(openId === e.id ? null : e.id)}
                 onEdit={canEdit ? (item) => setDraft(draftFromItem(item)) : undefined}
               />
             );
@@ -394,7 +436,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
             <button
               type="button"
               onClick={addNew}
-              className="btn-brand flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold"
+              className="btn-brand hidden h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold lg:flex"
             >
               <PlusIcon size={18} />
               Thêm hoạt động
@@ -409,6 +451,19 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
           </div>
         )}
       </div>
+
+      {canEdit && !draft && !importing && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-md justify-end px-5 lg:hidden">
+          <button
+            type="button"
+            onClick={addNew}
+            aria-label="Thêm hoạt động"
+            className="btn-brand pointer-events-auto flex size-14 items-center justify-center rounded-[18px] shadow-[0_10px_24px_rgba(53,198,200,0.45)]"
+          >
+            <PlusIcon size={24} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
