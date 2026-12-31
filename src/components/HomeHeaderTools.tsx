@@ -60,7 +60,7 @@ export function NotificationsButton({ trips, now }: { trips: Trip[]; now: number
         {alerts.length > 0 && (
           <span
             aria-hidden
-            className={`absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-fg ${
+            className={`absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs leading-none font-bold text-fg ${
               urgent ? "bg-sun" : "bg-white"
             }`}
           >

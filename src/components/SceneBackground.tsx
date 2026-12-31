@@ -72,17 +72,22 @@ export function SeasonBackground({ soft = false }: { soft?: boolean }) {
 }
 
 /**
- * Picture of the destination type at the top of a trip page; fades into the page and scrolls
- * away with it. On desktop it is a rounded banner as wide as the trip, behind its header.
+ * Full-screen picture of the destination type behind a trip page. Like the season picture on
+ * Home, it stays still while the trip's glass sheet scrolls over it.
  */
-export function DestinationHeader({ type }: { type: DestinationType }) {
+export function DestinationBackground({ type }: { type: DestinationType }) {
   return (
-    <div
-      aria-hidden
-      className="absolute top-0 left-1/2 -z-10 h-[340px] w-full max-w-md -translate-x-1/2 overflow-hidden mask-b-from-65% lg:h-[240px] lg:max-w-none lg:rounded-3xl lg:mask-none"
-    >
-      <Picture src={PICTURES[type]} className="object-[50%_45%] lg:object-[50%_58%]" />
-      <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-white/45 to-transparent" />
+    <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden bg-linear-to-b from-[#a9d4fb] to-[#fbe3ee]">
+      {/* Phones: drawn taller and moved up, so the place shows between the title and the sheet. */}
+      <div className="absolute inset-x-0 -top-[30%] bottom-0 lg:top-0">
+        <Picture src={PICTURES[type]} className="object-[50%_25%] lg:object-[50%_58%]" />
+      </div>
+      <div className="absolute inset-x-0 top-0 h-[45%] bg-linear-to-b from-white/45 via-white/40 via-60% to-transparent" />
     </div>
   );
+}
+
+/** Picture of the destination type filling a card; the card clips it and is `relative`. */
+export function DestinationPicture({ type }: { type: DestinationType }) {
+  return <Picture src={PICTURES[type]} className="object-[50%_78%]" />;
 }

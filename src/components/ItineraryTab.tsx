@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { PinIcon, PlaneIcon, PlusIcon } from "@/components/icons";
+import { useLayoutEffect, useRef, useState } from "react";
+import { PlaneIcon, PlusIcon } from "@/components/icons";
 import { ItineraryImport } from "@/components/ItineraryImport";
-import { Chip, Field, IconBadge, inputClass, sideColumnClass, twoColumnClass } from "@/components/ui";
+import { Chip, Field, Tag, inputClass, sideColumnClass, twoColumnClass } from "@/components/ui";
 import { formatDate, shiftHours, toLocal } from "@/lib/datetime";
 import {
   DAY_END,
@@ -164,116 +164,127 @@ function ItineraryForm({
 
 /* ---------- timeline ---------- */
 
-function EntryCard({
+/** Start time and the dashed line to the next row. */
+function Rail({ at, quiet }: { at: string; quiet?: boolean }) {
+  return (
+    <div className="flex w-11 shrink-0 flex-col items-center pt-3">
+      <span className={`text-[13px] leading-5 tabular-nums ${quiet ? "text-muted" : "font-bold"}`}>{time(at)}</span>
+      <span className="journey-line mt-1.5 min-h-3 w-0.5 flex-1 opacity-50 [--brand-light:var(--muted)]" aria-hidden />
+    </div>
+  );
+}
+
+/** One stop. Closed, it is a plain row on the glass sheet; open, a white card with its note and actions. */
+function EntryRow({
   trip,
   entry,
   previousPlace,
+  open,
+  onToggle,
   onEdit,
 }: {
   trip: Trip;
   entry: TimelineEntry;
   previousPlace?: string;
+  open: boolean;
+  onToggle: () => void;
   /** Unset when the user may only view */
   onEdit?: (item: ItineraryItem) => void;
 }) {
-  const showLeg = previousPlace && entry.place && previousPlace !== entry.place;
+  const action = "inline-flex min-h-11 items-center";
   return (
-    <li className="relative">
-      {showLeg && (
-        <a
-          href={directionsUrl(entry.place, previousPlace)}
-          target="_blank"
-          rel="noreferrer"
-          className="ml-14 inline-flex min-h-11 items-center pl-1 text-xs font-medium text-accent"
+    <li className="flex gap-2">
+      <Rail at={entry.start} />
+      <div className={`min-w-0 flex-1 rounded-[20px] ${open ? "card" : ""}`}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-h-11 w-full items-start gap-2 rounded-[20px] px-3 py-2.5 text-left"
         >
-          ↓ Đường đi từ điểm trước
-        </a>
-      )}
-      <div className="flex gap-3">
-        <div className="flex w-11 shrink-0 flex-col items-center pt-3.5">
-          <span className="text-[13px] font-bold text-accent tabular-nums">{time(entry.start)}</span>
-          <span className="journey-line mt-1.5 min-h-5 w-0.5 flex-1" aria-hidden />
-        </div>
-        <div
-          className={`card min-w-0 flex-1 rounded-[20px] p-3.5 ${
-            entry.isFixed ? "ring-1 ring-brand-strong" : ""
-          } flex items-start gap-3`}
-        >
-          <IconBadge>{entry.source === "transport" ? <PlaneIcon /> : <PinIcon />}</IconBadge>
-          <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-2">
-            <p className="min-w-0 flex-1 font-semibold">{entry.title}</p>
-            <span
-              className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold ${
-                entry.isFixed ? "bg-brand/15 text-accent" : "bg-line text-muted"
-              }`}
-            >
-              {entry.isFixed ? "Cố định" : "Linh hoạt"}
+          <span className="min-w-0 flex-1">
+            <span className="flex items-start gap-1.5 font-semibold">
+              {entry.source === "transport" && (
+                <span className="mt-0.5 shrink-0">
+                  <PlaneIcon size={18} />
+                </span>
+              )}
+              <span className="min-w-0 break-words">{entry.title}</span>
             </span>
-          </div>
-          <p className="text-xs text-muted">
-            {time(entry.start)}–{time(entry.end)}
-            {entry.source === "transport" && " · giờ khởi hành"}
-          </p>
-          {entry.place && (
-            <a
-              href={placeUrl(entry.place)}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 block truncate text-sm text-accent underline-offset-2 hover:underline"
-            >
-              {entry.place}
-            </a>
-          )}
-          {entry.item?.note && <p className="mt-1 text-sm text-muted">{entry.item.note}</p>}
-          <div className="mt-1 -mb-2 flex flex-wrap gap-x-5 text-sm">
+            <span className="block text-xs text-muted">
+              {time(entry.start)}–{time(entry.end)}
+              {entry.source === "transport" && " · giờ khởi hành"}
+              {!open && entry.place && ` · ${entry.place}`}
+            </span>
+          </span>
+          {entry.isFixed ? <Tag tone={open ? "aqua" : "white"}>Cố định</Tag> : open && <Tag tone="neutral">Linh hoạt</Tag>}
+        </button>
+        {open && (
+          <div className="px-3 pb-1.5">
             {entry.place && (
-              <a href={directionsUrl(entry.place)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent">
-                Chỉ đường
+              <a
+                href={placeUrl(entry.place)}
+                target="_blank"
+                rel="noreferrer"
+                className="block truncate text-sm text-accent underline underline-offset-2"
+              >
+                {entry.place}
               </a>
             )}
-            {entry.item && onEdit && (
-              <>
-                <button type="button" onClick={() => onEdit(entry.item!)} className="inline-flex min-h-11 items-center font-semibold text-accent">
-                  Sửa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (confirm(`Xoá "${entry.title}"?`)) removeItineraryItem(trip.id, entry.item!.id);
-                  }}
-                  className="inline-flex min-h-11 items-center font-medium text-danger"
-                >
-                  Xoá
-                </button>
-              </>
-            )}
-            {entry.source === "transport" && trip.role === "owner" && (
-              <span className="inline-flex min-h-11 items-center text-xs text-muted">Sửa ở tab Chuyến đi</span>
-            )}
+            {entry.item?.note && <p className="mt-1 text-sm break-words text-muted">{entry.item.note}</p>}
+            <div className="flex flex-wrap gap-x-5 text-sm">
+              {entry.place && (
+                <a href={directionsUrl(entry.place)} target="_blank" rel="noreferrer" className={`${action} font-semibold text-accent`}>
+                  Chỉ đường
+                </a>
+              )}
+              {entry.item && onEdit && (
+                <>
+                  <button type="button" onClick={() => onEdit(entry.item!)} className={`${action} font-semibold text-accent`}>
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (confirm(`Xoá "${entry.title}"?`)) removeItineraryItem(trip.id, entry.item!.id);
+                    }}
+                    className={`${action} font-medium text-danger`}
+                  >
+                    Xoá
+                  </button>
+                </>
+              )}
+              {previousPlace && entry.place && previousPlace !== entry.place && (
+                <a href={directionsUrl(entry.place, previousPlace)} target="_blank" rel="noreferrer" className={`${action} font-medium text-accent`}>
+                  Đường đi từ điểm trước
+                </a>
+              )}
+              {entry.source === "transport" && trip.role === "owner" && (
+                <span className={`${action} text-xs text-muted`}>Sửa ở tab Chuyến đi</span>
+              )}
+            </div>
           </div>
-          </div>
-        </div>
+        )}
       </div>
     </li>
   );
 }
 
-function GapCard({ gap, onPlan }: { gap: Gap; onPlan?: () => void }) {
+function GapRow({ gap, onPlan }: { gap: Gap; onPlan?: () => void }) {
   return (
-    <li className="flex gap-3">
-      <div className="w-11 shrink-0 pt-3 text-center text-[13px] text-muted tabular-nums">{time(gap.start)}</div>
+    <li className="flex gap-2">
+      <Rail at={gap.start} quiet />
       <button
         type="button"
         onClick={onPlan}
         disabled={!onPlan}
-        className="flex-1 rounded-[20px] border border-dashed border-warn/60 bg-warn-soft/80 p-3 text-left"
+        className="mb-1 min-w-0 flex-1 rounded-[14px] border-[1.5px] border-dashed border-muted/50 px-3 py-2.5 text-left"
       >
-        <p className="text-sm font-semibold text-warn">Trống {formatDuration(gap.minutes)}</p>
-        <p className="text-xs text-muted">
+        <span className="block text-sm font-semibold">Trống {formatDuration(gap.minutes)}</span>
+        <span className="block text-xs text-muted">
           {time(gap.start)}–{time(gap.end)}
           {onPlan && " · Chạm để lên kế hoạch"}
-        </p>
+        </span>
       </button>
     </li>
   );
@@ -281,23 +292,35 @@ function GapCard({ gap, onPlan }: { gap: Gap; onPlan?: () => void }) {
 
 /* ---------- tab ---------- */
 
-export function ItineraryTab({ trip }: { trip: Trip }) {
+export function ItineraryTab({ trip, start }: { trip: Trip; start?: { day: string; id: string } }) {
   const now = useNow();
   const canEdit = trip.role !== "member";
   const days = tripDays(trip.startDate, trip.endDate);
   const today = now ? toLocal(new Date(now)).slice(0, 10) : "";
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(start?.day ?? null);
+  // undefined: nobody has tapped a stop on this day yet, so the next one is open.
+  const [opened, setOpened] = useState<string | null | undefined>(start?.id);
+  const strip = useRef<HTMLDivElement>(null);
   const day = picked && days.includes(picked) ? picked : days.includes(today) ? today : days[0];
   const [draft, setDraft] = useState<Draft | null>(null);
   const [importing, setImporting] = useState(false);
 
   const entries = dayEntries(trip, day);
+  const nowText = now ? toLocal(new Date(now)) : "";
+  const openId = opened === undefined ? (entries.find((e) => e.start > nowText) ?? entries[0])?.id : opened;
   const gaps = findGaps(entries, day);
   const rows = [
     ...entries.map((e) => ({ start: e.start, entry: e, gap: undefined })),
     ...gaps.map((g) => ({ start: g.start, entry: undefined, gap: g })),
   ].sort((a, b) => a.start.localeCompare(b.start) || (a.gap ? -1 : 1));
   const route = routeUrl(entries.map((e) => e.endPlace));
+
+  // Long trips: bring the chosen day (today, at first) to the middle of the strip.
+  useLayoutEffect(() => {
+    const box = strip.current;
+    const chosen = box?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (box && chosen) box.scrollLeft = chosen.offsetLeft - (box.clientWidth - chosen.offsetWidth) / 2;
+  }, [day]);
 
   const planGap = (gap: Gap) => {
     const end = shiftHours(gap.start, 1) < gap.end ? shiftHours(gap.start, 1) : gap.end;
@@ -318,7 +341,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
 
   return (
     <div className="space-y-4">
-      <div className="glass-nav flex gap-2 overflow-x-auto rounded-[20px] p-1.5">
+      <div ref={strip} className="relative flex gap-1.5 overflow-x-auto rounded-[15px] max-lg:[scrollbar-width:none]">
         {days.map((d, i) => {
           const busy = dayEntries(trip, d).length;
           return (
@@ -327,6 +350,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
               type="button"
               onClick={() => {
                 setPicked(d);
+                setOpened(undefined);
                 setDraft(null);
               }}
               aria-pressed={d === day}
@@ -334,9 +358,9 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
                 d === day ? "bg-brand text-on-brand" : "text-muted"
               }`}
             >
-              <span className="block text-xs opacity-80">Ngày {i + 1}</span>
-              <span className="block text-[15px] font-bold">{formatDate(d)}</span>
-              <span className="block text-xs opacity-80">{busy ? `${busy} mục` : "trống"}</span>
+              <span className="block text-xs">Ngày {i + 1}</span>
+              <span className={`block text-[15px] font-bold whitespace-nowrap ${d === day ? "" : "text-fg"}`}>{formatDate(d)}</span>
+              <span className="block text-xs">{busy ? `${busy} mục` : "trống"}</span>
             </button>
           );
         })}
@@ -344,7 +368,7 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
 
       {/* Desktop: the day on the left, adding and importing beside it. */}
       <div className={`flex flex-col gap-4 ${canEdit ? twoColumnClass : ""}`}>
-        <div className="flex items-center justify-between gap-2 text-sm">
+        <div className="flex items-center justify-between gap-2 px-1.5 text-sm">
           <p className="text-muted">
             {entries.length} mục · {gaps.length} khoảng trống ({DAY_START}–{DAY_END})
           </p>
@@ -361,9 +385,9 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
           </div>
         )}
 
-        <ul className="space-y-3">
+        <ul className="space-y-1">
           {rows.map((r) => {
-            if (r.gap) return <GapCard key={`gap-${r.gap.start}`} gap={r.gap} onPlan={canEdit ? () => planGap(r.gap!) : undefined} />;
+            if (r.gap) return <GapRow key={`gap-${r.gap.start}`} gap={r.gap} onPlan={canEdit ? () => planGap(r.gap!) : undefined} />;
             const e = r.entry!;
             if (canEdit && draft?.editingId === e.id)
               return (
@@ -372,11 +396,13 @@ export function ItineraryTab({ trip }: { trip: Trip }) {
                 </li>
               );
             return (
-              <EntryCard
+              <EntryRow
                 key={e.id}
                 trip={trip}
                 entry={e}
                 previousPlace={previousPlace.get(e.id)}
+                open={openId === e.id}
+                onToggle={() => setOpened(openId === e.id ? null : e.id)}
                 onEdit={canEdit ? (item) => setDraft(draftFromItem(item)) : undefined}
               />
             );

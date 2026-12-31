@@ -34,7 +34,7 @@
   /* Tag pairs from the component sheet: tinted ground + darker text (≥4.5:1). */
   --sun-card: #fff6e6; /* budget tile */
   --coral-soft: #fde7e0;
-  --coral-text: #b5492e;
+  --coral-text: #ad442b;
   --clay-soft: #f3e6d8;
   --clay-text: #8e5a36;
   --success: #1e7560;
@@ -162,6 +162,27 @@
   -webkit-backdrop-filter: blur(20px) saturate(170%);
   backdrop-filter: blur(20px) saturate(170%);
   border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 8px 32px rgba(22, 90, 100, 0.12);
+}
+
+/*
+ * The one clear sheet of a trip page (46% white, 60% on desktop, blur 20) over the destination picture. Plain
+ * rows sit straight on it; money, forms and long notes keep solid white cards. Text colours go a
+ * step darker, so each stays 4.5:1 on the darkest part of every picture.
+ */
+@utility glass-sheet {
+  --muted: #24434c;
+  --accent: #0b4c5a;
+  --danger: #852121;
+  --warn: #62400a;
+  background: rgba(255, 255, 255, 0.46);
+  /* The wide crop shows the darker land behind the sheet, so it needs more white. */
+  @media (width >= 64rem) {
+    background: rgba(255, 255, 255, 0.6);
+  }
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 8px 32px rgba(22, 90, 100, 0.12);
 }
 
