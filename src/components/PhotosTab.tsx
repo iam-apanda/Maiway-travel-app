@@ -40,7 +40,7 @@ export function PhotosTab({ trip }: { trip: Trip }) {
   if (!today) return <p className="text-muted">Đang tải…</p>;
   if (today < trip.startDate)
     return (
-      <div className="glass rounded-[20px] p-5 text-center">
+      <div className="card rounded-[20px] p-5 text-center">
         <p className="font-semibold">Nhật ký ảnh mở từ {formatLongDate(trip.startDate)}</p>
         <p className="mt-1 text-sm text-muted">
           Trong và sau chuyến đi, bạn thêm ảnh ở đây để lưu lại hành trình.
@@ -67,7 +67,7 @@ function Journal({ trip }: { trip: Trip }) {
   if (load.kind === "loading") return <p className="text-muted">Đang tải ảnh…</p>;
   if (load.kind === "not-set-up")
     return (
-      <p className="glass rounded-[20px] p-4 text-sm">
+      <p className="card rounded-[20px] p-4 text-sm">
         Nhật ký ảnh chưa được bật trên máy chủ: cần chạy <code>supabase/006_trip_photos.sql</code> trong Supabase.
       </p>
     );
@@ -162,7 +162,7 @@ function Journal({ trip }: { trip: Trip }) {
       )}
 
       {photos.length === 0 ? (
-        <p className="glass rounded-[20px] p-5 text-center text-sm text-muted">
+        <p className="card rounded-[20px] p-5 text-center text-sm text-muted">
           Chưa có ảnh nào. Ảnh sẽ tự xếp theo ngày chụp.
         </p>
       ) : (

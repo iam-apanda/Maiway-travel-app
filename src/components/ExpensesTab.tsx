@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { PlusIcon } from "@/components/icons";
 import { Chip, Field, IconBadge, Tag, inputClass, primaryButtonClass } from "@/components/ui";
 import { formatDate, toLocal } from "@/lib/datetime";
@@ -806,16 +807,20 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
       </section>
 
       {!adding && trip.role !== "member" && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-md justify-end px-5 lg:hidden">
-          <button
-            type="button"
-            onClick={add}
-            aria-label="Thêm khoản chi"
-            className="btn-brand pointer-events-auto flex size-14 items-center justify-center rounded-[18px] shadow-[0_10px_24px_rgba(53,198,200,0.45)]"
-          >
-            <PlusIcon size={24} />
-          </button>
-        </div>
+        // Portal: the glass sheet around the tab would trap a fixed button inside it.
+        createPortal(
+          <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-md justify-end px-5 lg:hidden">
+            <button
+              type="button"
+              onClick={add}
+              aria-label="Thêm khoản chi"
+              className="btn-brand pointer-events-auto flex size-14 items-center justify-center rounded-[18px] shadow-[0_10px_24px_rgba(53,198,200,0.45)]"
+            >
+              <PlusIcon size={24} />
+            </button>
+          </div>,
+          document.body,
+        )
       )}
     </div>
   );

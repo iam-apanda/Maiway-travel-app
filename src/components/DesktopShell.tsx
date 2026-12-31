@@ -13,7 +13,7 @@ type Screen = "home" | "new" | "settings";
 
 const linkClass = (active: boolean) =>
   `flex items-center gap-2.5 rounded-[14px] px-3 transition-colors ${
-    active ? "bg-brand/20 font-bold text-ocean" : "font-medium text-fg hover:bg-brand/10"
+    active ? "bg-brand/20 font-bold text-accent" : "font-medium text-fg hover:bg-brand/10"
   }`;
 
 function TripLinks({ title, trips, current }: { title: string; trips: Trip[]; current?: string }) {
@@ -30,7 +30,7 @@ function TripLinks({ title, trips, current }: { title: string; trips: Trip[]; cu
         >
           <span className="min-w-0">
             <span className="block truncate text-sm">{t.destination || t.name}</span>
-            <span className="block truncate text-xs font-normal text-muted">
+            <span className={`block truncate text-xs font-normal ${t.id === current ? "text-fg" : "text-muted"}`}>
               {formatShortRange(t.startDate, t.endDate)}
             </span>
           </span>

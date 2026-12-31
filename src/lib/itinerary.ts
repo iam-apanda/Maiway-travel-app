@@ -112,3 +112,13 @@ export function isOngoing(trip: Pick<Trip, "startDate" | "endDate">, now: number
     now < parseLocal(trip.endDate).getTime() + 86_400_000
   );
 }
+
+/** The next planned item (activity or transport leg) after `now`. */
+export function nextEntry(trip: Trip, now: number) {
+  const nowText = toLocal(new Date(now));
+  for (const day of tripDays(trip.startDate, trip.endDate)) {
+    const next = dayEntries(trip, day).find((e) => e.start > nowText);
+    if (next) return next;
+  }
+  return undefined;
+}

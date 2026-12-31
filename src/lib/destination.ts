@@ -18,6 +18,14 @@ export const DESTINATION_SHORT: Record<DestinationType, string> = {
   heritage: "Di sản",
 };
 
+/** The one emotional line under a trip's name (Fraunces). */
+export const DESTINATION_STORY: Record<DestinationType, string> = {
+  sea: "Hôm nay mình để sóng dẫn đường.",
+  mountain: "Qua khúc cua kia là biển mây.",
+  city: "Đi lạc một chút cũng hay mà.",
+  heritage: "Rẽ vào ngõ nhỏ này xem có gì nhé?",
+};
+
 // Well-known places, matched against the destination text (accents ignored).
 const KNOWN: [DestinationType, string[]][] = [
   ["heritage", ["hoi an", "hue", "ninh binh", "trang an", "tam coc", "kyoto", "pho co", "my son", "luang prabang", "angkor", "siem reap"]],

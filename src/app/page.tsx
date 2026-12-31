@@ -14,12 +14,12 @@ import { DestinationIcon } from "@/components/DestinationIcon";
 import { TripOverview } from "@/components/TripOverview";
 import { NotificationsButton, SearchField, SearchResults } from "@/components/HomeHeaderTools";
 import { Logo } from "@/components/Logo";
-import { SeasonBackground } from "@/components/SceneBackground";
+import { DestinationPicture, SeasonBackground } from "@/components/SceneBackground";
 import { Tag } from "@/components/ui";
 import { formatVndShort, totalSpent } from "@/lib/money";
 import { formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { DESTINATION_SHORT, destinationType } from "@/lib/destination";
-import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
+import { isOngoing, nextEntry, tripDays } from "@/lib/itinerary";
 import { cancelJoin } from "@/lib/sharing";
 import { useSharing, useTrips } from "@/lib/store";
 import { TRAVEL_TYPE_LABEL } from "@/lib/templates";
@@ -39,16 +39,6 @@ function greeting(now: number) {
   if (h < 14) return "Chào buổi trưa";
   if (h < 18) return "Chào buổi chiều";
   return "Chào buổi tối";
-}
-
-/** The next planned item (activity or transport leg) after `now`. */
-function nextEntry(trip: Trip, now: number) {
-  const nowText = toLocal(new Date(now));
-  for (const day of tripDays(trip.startDate, trip.endDate)) {
-    const next = dayEntries(trip, day).find((e) => e.start > nowText);
-    if (next) return next;
-  }
-  return undefined;
 }
 
 /* ---------- pieces ---------- */
@@ -90,7 +80,7 @@ function statusTag(trip: Trip, now: number) {
   return null;
 }
 
-/** Upcoming trip: solid white card with a destination thumbnail and the Aqua → Deep Ocean progress bar. */
+/** The trip in focus: the picture of its destination fills the card, its details on a glass-1 panel. */
 function UpcomingCard({ trip, now }: { trip: Trip; now: number }) {
   const ongoing = isOngoing(trip, now);
   const next = nextEntry(trip, now);
@@ -100,14 +90,13 @@ function UpcomingCard({ trip, now }: { trip: Trip; now: number }) {
   return (
     <Link
       href={`/trips/${trip.id}${ongoing ? "?tab=plan" : ""}`}
-      className="card flex items-center gap-3.5 rounded-[20px] p-3 active:scale-[0.99]"
+      className="relative flex h-[280px] flex-col justify-between overflow-hidden rounded-[20px] p-2 active:scale-[0.99]"
     >
-      <DestinationIcon type={destinationType(trip)} size={84} />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="flex items-center justify-between gap-2">
-          <b className="truncate text-[17px]">{trip.destination || trip.name}</b>
-          {statusTag(trip, now)}
-        </span>
+      <DestinationPicture type={destinationType(trip)} />
+      {/* The empty span keeps the panel at the bottom when there is no tag. */}
+      <span className="relative flex p-1">{statusTag(trip, now)}</span>
+      <span className="glass-1 relative flex min-w-0 flex-col gap-1.5 rounded-2xl px-3.5 py-2.5">
+        <b className="truncate text-[22px] leading-7 font-extrabold tracking-[-0.02em]">{trip.destination || trip.name}</b>
         <span className="truncate text-[13px] text-muted">
           {next
             ? `Tiếp theo ${next.start.slice(11, 16)} · ${next.title}`
@@ -170,7 +159,7 @@ function NavItem({ href, icon, label, active }: { href: string; icon: ReactNode;
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex flex-col items-center gap-[3px] text-xs ${active ? "font-bold text-ocean" : "font-medium text-muted"}`}
+      className={`flex flex-col items-center gap-[3px] text-xs ${active ? "font-bold text-accent" : "font-medium text-muted"}`}
     >
       <span className={`flex h-[30px] w-11 items-center justify-center rounded-full ${active ? "bg-brand/20" : ""}`}>
         {icon}

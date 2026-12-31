@@ -2,24 +2,24 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DesktopShell } from "@/components/DesktopShell";
 import { ExpensesTab } from "@/components/ExpensesTab";
 import { PhotosTab } from "@/components/PhotosTab";
-import { ChevronLeft, ChevronRight, MapIcon, PencilIcon } from "@/components/icons";
+import { ChevronLeft, ChevronRight, MapIcon, PencilIcon, PinIcon } from "@/components/icons";
 import { ItineraryTab } from "@/components/ItineraryTab";
 import { MembersCard } from "@/components/MembersCard";
-import { DestinationHeader } from "@/components/SceneBackground";
+import { DestinationBackground } from "@/components/SceneBackground";
 import { SharingCard, ViewOnlyBar } from "@/components/SharingCard";
 import { TaskAssignee, AssigneeSelect } from "@/components/TaskAssignee";
 import { TransportForm } from "@/components/TransportForm";
 import { TripEditForm } from "@/components/TripEditForm";
-import { Check, Chip, Field, Progress, circleButtonClass, inputClass, primaryButtonClass, sideColumnClass, twoColumnClass } from "@/components/ui";
+import { Check, Chip, Field, Progress, Tag, circleButtonClass, inputClass, primaryButtonClass, sideColumnClass, twoColumnClass } from "@/components/ui";
 import { formatDate, formatDateTime, formatRelative, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
-import { destinationType } from "@/lib/destination";
-import { isOngoing, tripDays } from "@/lib/itinerary";
+import { DESTINATION_STORY, destinationType } from "@/lib/destination";
+import { isOngoing, nextEntry, tripDays } from "@/lib/itinerary";
 import { exactTemplate, removePackingTemplate, savePackingTemplate, usePackingTemplates } from "@/lib/packingTemplates";
-import { placeUrl } from "@/lib/maps";
+import { directionsUrl, placeUrl } from "@/lib/maps";
 import {
   addPackingItem,
   addSuggestedPacking,
@@ -48,17 +48,13 @@ import { useNow } from "@/lib/useNow";
 type Tab = "tasks" | "plan" | "money" | "photos" | "packing" | "info";
 const TABS: Tab[] = ["tasks", "plan", "money", "photos", "packing", "info"];
 
-/** Height of the sticky tab bar: an element hidden under it counts as scrolled away. */
-const TAB_BAR_HEIGHT = 64;
-
-/** True once `el` has scrolled up out of view (or under the sticky tab bar). */
+/** True once `el` has scrolled up out of view. */
 function useScrolledAway(el: Element | null): boolean {
   const [away, setAway] = useState(false);
   useEffect(() => {
     if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setAway(!entry.isIntersecting && entry.boundingClientRect.top < TAB_BAR_HEIGHT),
-      { rootMargin: `-${TAB_BAR_HEIGHT}px 0px 0px 0px` },
+    const observer = new IntersectionObserver(([entry]) =>
+      setAway(!entry.isIntersecting && entry.boundingClientRect.top < 0),
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -87,10 +83,33 @@ export default function TripView() {
   const [editing, setEditing] = useState(params.get("edit") === "1");
   const [headerBack, setHeaderBack] = useState<HTMLAnchorElement | null>(null);
   const backInBar = useScrolledAway(headerBack);
+  const tabBar = useRef<HTMLElement>(null);
+  // The stop opened from "Tiếp theo"; n remounts the plan so a second tap opens it again.
+  const [goTo, setGoTo] = useState<{ day: string; id: string; n: number }>();
+
   // ?tab=… from the home screen shortcuts; otherwise the day plan while travelling.
   const tab: Tab =
     picked ??
     (TABS.includes(asked as Tab) ? (asked as Tab) : trip && now && isOngoing(trip, now) ? "plan" : "tasks");
+
+  // Keep the chosen tab whole when the bar scrolls sideways, also while the back button slides in:
+  // it stays pinned at the left edge and its width changes what fits.
+  const loaded = Boolean(trip);
+  useEffect(() => {
+    const chosen = tabBar.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    const bar = chosen?.parentElement;
+    const back = bar?.firstElementChild;
+    if (!chosen || !bar || !back) return;
+    const observer = new ResizeObserver(() => {
+      const box = bar.getBoundingClientRect();
+      const { left, right } = chosen.getBoundingClientRect();
+      const start = box.left + back.getBoundingClientRect().width + 6;
+      if (right > box.right - 6) bar.scrollLeft += right - box.right + 6;
+      else if (left < start) bar.scrollLeft -= start - left;
+    });
+    observer.observe(back);
+    return () => observer.disconnect();
+  }, [tab, loaded]);
 
   if (trip === undefined)
     return (
@@ -114,32 +133,45 @@ export default function TripView() {
   const tasksLeft = trip.tasks.filter((t) => !t.done).length;
   const packLeft = trip.packing.filter((p) => !p.done).length;
   const days = tripDays(trip.startDate, trip.endDate);
-  const dayNo = now && isOngoing(trip, now) ? days.indexOf(toLocal(new Date(now)).slice(0, 10)) + 1 : 0;
+  const today = now ? toLocal(new Date(now)).slice(0, 10) : "";
+  const dayNo = days.indexOf(today) + 1;
+  const type = destinationType(trip);
+  const next = now ? nextEntry(trip, now) : undefined;
+  const over = today > trip.endDate;
+  const daysLeft = now ? Math.ceil((parseLocal(trip.startDate).getTime() - now) / 86_400_000) : 0;
+  const status = dayNo
+    ? `Đang đi · Ngày ${dayNo}/${days.length}`
+    : over
+      ? "Đã đi"
+      : daysLeft > 1
+        ? `Còn ${daysLeft} ngày`
+        : daysLeft === 1
+          ? "Ngày mai"
+          : "";
+
+  const openNext = () => {
+    if (!next) return;
+    setGoTo({ day: next.start.slice(0, 10), id: next.id, n: (goTo?.n ?? 0) + 1 });
+    setTab("plan");
+    tabBar.current?.scrollIntoView({
+      block: "start",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  };
 
   return (
     <DesktopShell tripId={id}>
-      <main className="lg:relative lg:isolate">
-        <DestinationHeader type={destinationType(trip)} />
-        {/* The space under the header leaves the picture in view above the tabs. */}
-        <header className="mb-24 flex flex-col gap-3.5 pt-2 [--muted:#35505a] lg:mb-3 lg:h-[240px] lg:justify-end lg:p-4">
-          <div className="flex items-center gap-3 lg:glass-panel lg:max-w-xl lg:rounded-[20px] lg:px-4 lg:py-3">
+      <main>
+        <DestinationBackground type={type} />
+        {/* The header sits on the open sky of the picture; its spare height leaves the place in view. */}
+        <header
+          className={`flex flex-col gap-4 px-1 pt-1 pb-4 [--muted:#24434c] lg:min-h-[260px] lg:pb-6 ${editing ? "" : "min-h-[44svh]"}`}
+        >
+          <div className="flex items-center gap-3">
             <Link ref={setHeaderBack} href="/" aria-label="Về danh sách chuyến đi" className={`${circleButtonClass} lg:hidden`}>
               <ChevronLeft />
             </Link>
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              disabled={!owner}
-              title={owner ? "Sửa chuyến đi" : undefined}
-              className="min-w-0 flex-1 rounded-xl text-left"
-            >
-              <h1 className="truncate text-lg font-bold lg:text-2xl lg:font-extrabold">{trip.name}</h1>
-              <p className="truncate text-[13px] text-muted lg:text-sm">
-                {trip.destination && `${trip.destination} · `}
-                {formatShortRange(trip.startDate, trip.endDate)} · {days.length} ngày
-                {trip.members.length > 1 && ` · ${trip.members.length} người`}
-              </p>
-            </button>
+            <span className="flex-1" />
             {owner && (
               <button
                 type="button"
@@ -150,7 +182,7 @@ export default function TripView() {
                 <PencilIcon />
               </button>
             )}
-            {trip.destination ? (
+            {trip.destination && (
               <a
                 href={placeUrl(trip.destination)}
                 target="_blank"
@@ -160,21 +192,18 @@ export default function TripView() {
               >
                 <MapIcon />
               </a>
-            ) : (
-              <span className="size-11 shrink-0 lg:hidden" aria-hidden />
             )}
           </div>
-          {dayNo > 0 && (
-            <div className="glass-panel flex flex-col gap-1.5 rounded-2xl px-3.5 py-2.5 lg:max-w-xl">
-              <div className="flex justify-between text-xs text-muted">
-                <span>Tiến độ chuyến đi</span>
-                <span>
-                  Ngày {dayNo} / {days.length}
-                </span>
-              </div>
-              <Progress done={dayNo} total={days.length} />
-            </div>
-          )}
+          <div className="flex flex-col items-start lg:-mt-14 lg:max-w-[calc(100%-8rem)]">
+            {status && <Tag tone={dayNo ? "sun" : over ? "success" : "white"}>{status}</Tag>}
+            <h1 className="mt-2.5 line-clamp-2 text-[30px] leading-[1.15] font-extrabold tracking-[-0.025em] break-words">{trip.name}</h1>
+            <p className="mt-1.5 text-sm font-medium">
+              {trip.destination && trip.destination !== trip.name && `${trip.destination} · `}
+              {formatShortRange(trip.startDate, trip.endDate)} · {days.length} ngày
+              {trip.members.length > 1 && ` · ${trip.members.length} người`}
+            </p>
+            <p className="serif mt-3 text-[19px] leading-7">{over ? "Thêm một hành trình vào cuốn sổ." : DESTINATION_STORY[type]}</p>
+          </div>
         </header>
 
         {owner && editing && (
@@ -183,53 +212,85 @@ export default function TripView() {
           </div>
         )}
 
-        <nav className="sticky top-0 z-10 -mx-4 mb-4 px-4 py-2 lg:top-4 lg:mx-0 lg:px-0">
-          {/* Tabs size to their labels; on very narrow phones the bar scrolls sideways. */}
-          <div className="glass-nav flex items-center gap-0.5 overflow-x-auto rounded-[20px] p-1.5 text-xs font-medium lg:w-fit lg:text-sm">
-            {/* Slides in once the header's back button has scrolled under this bar. */}
-            <Link
-              href="/"
-              aria-label="Về danh sách chuyến đi"
-              aria-hidden={!backInBar}
-              tabIndex={backInBar ? undefined : -1}
-              className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[15px] text-fg transition-all duration-200 lg:hidden ${
-                backInBar ? "mr-0.5 w-9 opacity-100" : "pointer-events-none w-0 opacity-0"
-              }`}
-            >
-              <ChevronLeft />
-            </Link>
-            {(
-              [
-                ["plan", "Lịch trình"],
-                ["money", "Chi phí"],
-                ["photos", "Ảnh"],
-                ["tasks", `Việc (${tasksLeft})`],
-                ["packing", `Đồ (${packLeft})`],
-                ["info", "Chuyến đi"],
-              ] as [Tab, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                aria-pressed={tab === key}
-                className={`flex-auto shrink-0 rounded-[15px] px-1 py-2.5 whitespace-nowrap transition-colors lg:px-5 ${
-                  tab === key ? "bg-brand font-semibold text-on-brand" : "text-muted lg:hover:text-accent"
+        {/* The one glass sheet: everything about the trip scrolls on it, over the still picture. */}
+        <div className="glass-sheet -mx-2.5 min-h-[50svh] rounded-[28px] p-2.5 lg:mx-0 lg:p-4">
+          {(next || dayNo > 0) && (
+            <div className="flex flex-col gap-2.5 px-1.5 pt-1 pb-2.5 lg:max-w-xl">
+              {next && (
+                <div className="flex items-center gap-3">
+                  <button type="button" onClick={openNext} className="min-w-0 flex-1 rounded-xl text-left">
+                    <span className="block text-xs font-semibold text-muted">
+                      {dayNo ? "Tiếp theo" : "Mở đầu"} ·{" "}
+                      {next.start.slice(0, 10) === today ? next.start.slice(11, 16) : formatDateTime(next.start)}
+                    </span>
+                    <span className="block truncate text-lg font-bold tracking-[-0.02em]">{next.title}</span>
+                  </button>
+                  {next.place && (
+                    <a
+                      href={directionsUrl(next.place)}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Chỉ đường tới ${next.place}`}
+                      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sun text-fg"
+                    >
+                      <PinIcon />
+                    </a>
+                  )}
+                </div>
+              )}
+              {dayNo > 0 && <Progress done={dayNo} total={days.length} />}
+            </div>
+          )}
+
+          <nav ref={tabBar} className="sticky top-0 z-10 mb-3 scroll-mt-0 py-2 lg:top-4">
+            {/* Tabs size to their labels; on very narrow phones the bar scrolls sideways. Nearly solid
+                instead of glass: it already lies on the sheet, and rows pass under it. */}
+            <div className="flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-[20px] bg-white/95 p-1.5 text-xs font-medium shadow-[0_4px_16px_rgba(22,90,100,0.08)] lg:w-fit lg:text-sm">
+              {/* Slides in once the header's back button has scrolled off the screen. */}
+              <Link
+                href="/"
+                aria-label="Về danh sách chuyến đi"
+                aria-hidden={!backInBar}
+                tabIndex={backInBar ? undefined : -1}
+                className={`sticky left-0 z-10 flex shrink-0 items-center justify-center self-stretch overflow-hidden rounded-[15px] bg-white text-fg transition-all duration-200 lg:hidden ${
+                  backInBar ? "mr-0.5 w-9 opacity-100" : "pointer-events-none w-0 opacity-0"
                 }`}
               >
-                {label}
-              </button>
-            ))}
-          </div>
-        </nav>
+                <ChevronLeft />
+              </Link>
+              {(
+                [
+                  ["plan", "Lịch trình"],
+                  ["money", "Chi phí"],
+                  ["photos", "Ảnh"],
+                  ["tasks", `Việc (${tasksLeft})`],
+                  ["packing", `Đồ (${packLeft})`],
+                  ["info", "Chuyến đi"],
+                ] as [Tab, string][]
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  aria-pressed={tab === key}
+                  className={`flex-auto shrink-0 rounded-[15px] px-1 py-2.5 whitespace-nowrap transition-colors lg:px-5 ${
+                    tab === key ? "bg-brand font-semibold text-on-brand" : "text-muted lg:hover:text-accent"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </nav>
 
-        {(tab === "tasks" || tab === "plan" || tab === "money") && <ViewOnlyBar trip={trip} />}
-        {tab === "tasks" && <TasksTab trip={trip} />}
-        {tab === "plan" && <ItineraryTab trip={trip} />}
-        {tab === "money" && <ExpensesTab trip={trip} />}
-        {tab === "photos" && <PhotosTab trip={trip} />}
-        {tab === "packing" && <PackingTab trip={trip} />}
-        {tab === "info" && <InfoTab trip={trip} onEdit={() => setEditing(true)} />}
+          {(tab === "tasks" || tab === "plan" || tab === "money") && <ViewOnlyBar trip={trip} />}
+          {tab === "tasks" && <TasksTab trip={trip} />}
+          {tab === "plan" && <ItineraryTab key={goTo?.n} trip={trip} start={goTo} />}
+          {tab === "money" && <ExpensesTab trip={trip} />}
+          {tab === "photos" && <PhotosTab trip={trip} />}
+          {tab === "packing" && <PackingTab trip={trip} />}
+          {tab === "info" && <InfoTab trip={trip} onEdit={() => setEditing(true)} />}
+        </div>
       </main>
     </DesktopShell>
   );
@@ -436,7 +497,7 @@ function PackingTab({ trip }: { trip: Trip }) {
           <Progress done={doneCount} total={list.length} />
         </div>
       ) : showShared ? (
-        <p className="glass rounded-[20px] p-5 text-center text-sm text-muted">Chưa có đồ chung nào.</p>
+        <p className="rounded-[20px] p-5 text-center text-sm text-muted">Chưa có đồ chung nào.</p>
       ) : (
         <div className="card space-y-3 rounded-[20px] p-4 text-center">
           <p className="text-sm text-muted">Bạn chưa có danh sách đồ cho chuyến này.</p>

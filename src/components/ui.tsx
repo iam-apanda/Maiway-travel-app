@@ -53,6 +53,7 @@ const TAG_TONE = {
   coral: "bg-coral-soft text-coral-text", // over budget, overdue
   clay: "bg-clay-soft text-clay-text", // mountain
   neutral: "bg-line text-muted",
+  white: "bg-card text-accent", // on a picture or on the glass sheet
 } as const;
 export type TagTone = keyof typeof TAG_TONE;
 
@@ -85,7 +86,7 @@ export function IconBadge({ children, size = 36 }: { children: ReactNode; size?:
   return (
     <span
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-xl bg-accent-soft text-[13px] font-bold text-ocean"
+      className="flex shrink-0 items-center justify-center rounded-xl bg-accent-soft text-[13px] font-bold text-accent"
     >
       {children}
     </span>
