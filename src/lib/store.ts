@@ -1011,7 +1011,7 @@ export function setBudget(tripId: string, budget: number | undefined) {
   persist([update("trips", tripId, { budget: budget ?? null })]);
 }
 
-/** Renames or removes spending categories for this trip (owner only). */
+/** Adds, renames or removes spending categories for this trip (owner only). */
 export function setCategoryLabels(tripId: string, categoryLabels: CategoryLabels) {
   patchTrip(tripId, (t) => ({ ...t, categoryLabels }));
   persist([update("trips", tripId, { category_labels: categoryLabels })]);

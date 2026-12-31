@@ -89,11 +89,14 @@ export interface ItineraryItem {
 }
 
 /** "settle" is a repayment between members (from "Tất toán"); it is not spending. */
-export type ExpenseCategory = "stay" | "food" | "transport" | "other" | "settle";
+export type ExpenseCategory = BuiltInCategory | CustomCategory | "settle";
+export type BuiltInCategory = "stay" | "food" | "transport" | "other";
+/** Id of a category the owner added to the trip; its name is in the trip's categoryLabels. */
+export type CustomCategory = `x${string}`;
 
 /**
- * Changes to the built-in spending categories of one trip:
- * a text renames the category, null removes it, missing keeps it as it is.
+ * The spending categories of one trip, as changes to the built-in ones: a text renames a
+ * category, null removes it, missing keeps it as it is. Added categories have their name here.
  */
 export type CategoryLabels = Partial<Record<Exclude<ExpenseCategory, "settle">, string | null>>;
 

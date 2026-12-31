@@ -6,7 +6,7 @@ import { ChevronRight, PencilIcon, PinIcon, PlaneIcon } from "@/components/icons
 import { IconBadge, Tag } from "@/components/ui";
 import { formatLongDate, formatShortRange, parseLocal, toLocal } from "@/lib/datetime";
 import { dayEntries, isOngoing, tripDays } from "@/lib/itinerary";
-import { EXPENSE_CATEGORY_COLOR, categoryLabel, formatVnd, formatVndShort, isSpending, settleUp, totalSpent, tripCategories } from "@/lib/money";
+import { categoryColor, categoryLabel, formatVnd, formatVndShort, isSpending, settleUp, totalSpent, tripCategories } from "@/lib/money";
 import { useExpensesReady } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
@@ -188,7 +188,7 @@ export function TripOverview({ trip, now }: { trip: Trip; now: number }) {
                         className="h-2 rounded-full"
                         style={{
                           width: `${spent ? Math.round((amount / spent) * 100) : 0}%`,
-                          background: EXPENSE_CATEGORY_COLOR[c],
+                          background: categoryColor(trip, c),
                         }}
                       />
                     </div>
