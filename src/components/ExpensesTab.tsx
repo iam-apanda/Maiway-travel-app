@@ -6,16 +6,17 @@ import { Chip, Field, IconBadge, Tag, inputClass, primaryButtonClass } from "@/c
 import { formatDate, toLocal } from "@/lib/datetime";
 import { tripDays } from "@/lib/itinerary";
 import {
-  EXPENSE_CATEGORY_COLOR,
+  BUILT_IN_CATEGORIES,
   EXPENSE_CATEGORY_LABEL,
-  SPEND_CATEGORIES,
   type SpendCategory,
+  categoryColor,
   categoryLabel,
   expenseTitle,
   formatVnd,
   formatVndShort,
   isSpending,
   needsApproval,
+  newCategoryId,
   parseVnd,
   settleUp,
   type Transfer,
@@ -33,7 +34,7 @@ import {
   useExpensesReady,
   useSharing,
 } from "@/lib/store";
-import type { CategoryLabels, Expense, ExpenseCategory, Trip } from "@/lib/types";
+import type { BuiltInCategory, CategoryLabels, Expense, ExpenseCategory, Trip } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 
 const initial = (trip: Trip, c: ExpenseCategory) => categoryLabel(trip, c).charAt(0).toUpperCase();
@@ -166,77 +167,134 @@ function BudgetCard({ trip }: { trip: Trip }) {
 
 /* ---------- categories ---------- */
 
-/** Lets the owner rename, remove and bring back this trip's categories. Saved all at once. */
-function CategoryEditor({ trip, onDone }: { trip: Trip; onDone: () => void }) {
-  const [names, setNames] = useState(
-    () => Object.fromEntries(SPEND_CATEGORIES.map((c) => [c, categoryLabel(trip, c)])) as Record<SpendCategory, string>,
-  );
-  const [removed, setRemoved] = useState<SpendCategory[]>(
-    SPEND_CATEGORIES.filter((c) => !tripCategories(trip).includes(c)),
-  );
+/** Lets the owner add, rename and remove this trip's categories. Saved all at once. */
+function CategoryEditor({ trip, startAdding, onDone }: { trip: Trip; startAdding: boolean; onDone: () => void }) {
+  const [rows, setRows] = useState<{ id: SpendCategory; name: string }[]>(() => [
+    ...tripCategories(trip).map((id) => ({ id, name: categoryLabel(trip, id) })),
+    ...(startAdding ? [{ id: newCategoryId(), name: "" }] : []),
+  ]);
+  // Where the expenses of a removed category go when saving
+  const [moves, setMoves] = useState<Partial<Record<SpendCategory, SpendCategory>>>({});
+  const [removing, setRemoving] = useState<SpendCategory | null>(null);
   const [error, setError] = useState("");
 
-  const remove = (c: SpendCategory) => {
-    const used = trip.expenses.filter((e) => e.category === c).length;
-    if (used > 0)
-      return setError(
-        `“${names[c]}” đang có ${used} khoản chi. Xoá các khoản đó hoặc đổi sang hạng mục khác trước khi xoá hạng mục.`,
-      );
+  const gone = BUILT_IN_CATEGORIES.filter((c) => !rows.some((r) => r.id === c));
+  const removedName = (c: BuiltInCategory) => trip.categoryLabels?.[c] || EXPENSE_CATEGORY_LABEL[c];
+  const spending = trip.expenses.flatMap((e) => (e.category === "settle" ? [] : [{ e, from: e.category }]));
+  const inCategory = (c: SpendCategory) => spending.filter(({ from }) => (moves[from] ?? from) === c);
+
+  const drop = (c: SpendCategory) => {
+    setRows(rows.filter((r) => r.id !== c));
+    setRemoving(null);
     setError("");
-    setRemoved([...removed, c]);
+  };
+  const remove = (c: SpendCategory) => {
+    if (inCategory(c).length === 0) return drop(c);
+    setError("");
+    setRemoving(c);
+  };
+  const moveAndDrop = (c: SpendCategory, to: SpendCategory) => {
+    const next = { ...moves };
+    for (const { from } of inCategory(c)) next[from] = to;
+    setMoves(next);
+    drop(c);
+  };
+  const bringBack = (c: BuiltInCategory) => {
+    setError("");
+    setMoves({ ...moves, [c]: undefined });
+    setRows([...rows, { id: c, name: removedName(c) }]);
   };
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const kept = SPEND_CATEGORIES.filter((c) => !removed.includes(c));
-    const typed = kept.map((c) => names[c].trim());
-    if (typed.some((n) => !n)) return setError("Nhập tên cho hạng mục, hoặc bấm × để xoá.");
-    if (new Set(typed.map((n) => n.toLowerCase())).size < typed.length) return setError("Có hai hạng mục trùng tên.");
+    const before = tripCategories(trip);
+    // A new line left empty is simply not added.
+    const kept = rows
+      .map((r) => ({ ...r, name: r.name.trim() }))
+      .filter((r) => r.name || before.includes(r.id) || inCategory(r.id).length > 0);
+    if (kept.some((r) => !r.name)) return setError("Nhập tên cho hạng mục, hoặc bấm × để xoá.");
+    if (new Set(kept.map((r) => r.name.toLowerCase())).size < kept.length) return setError("Có hai hạng mục trùng tên.");
+
     const labels: CategoryLabels = {};
-    for (const c of removed) labels[c] = null;
-    kept.forEach((c, i) => {
-      if (typed[i] !== EXPENSE_CATEGORY_LABEL[c]) labels[c] = typed[i];
-    });
+    for (const c of gone) labels[c] = null;
+    for (const { id, name } of kept) {
+      if ((EXPENSE_CATEGORY_LABEL as Partial<Record<SpendCategory, string>>)[id] !== name) labels[id] = name;
+    }
     setCategoryLabels(trip.id, labels);
+    for (const { e: expense, from } of spending) {
+      const to = moves[from];
+      if (to) updateExpense(trip.id, expense.id, { ...expense, category: to });
+    }
     onDone();
   };
 
   return (
     <form onSubmit={save} className="card flex flex-col gap-2.5 rounded-[20px] p-4 ring-1 ring-brand-strong">
-      <h2 className="text-[15px] font-bold">Sửa hạng mục</h2>
-      {SPEND_CATEGORIES.filter((c) => !removed.includes(c)).map((c) => (
-        <div key={c} className="flex items-center gap-1">
-          <input
-            className={inputClass}
-            value={names[c]}
-            maxLength={24}
-            aria-label={`Tên hạng mục ${EXPENSE_CATEGORY_LABEL[c]}`}
-            onChange={(e) => setNames({ ...names, [c]: e.target.value })}
-          />
-          <button
-            type="button"
-            onClick={() => remove(c)}
-            aria-label={`Xoá hạng mục ${names[c]}`}
-            className="flex size-11 shrink-0 items-center justify-center text-lg text-muted"
-          >
-            ×
-          </button>
-        </div>
-      ))}
-      {removed.length > 0 && (
+      <h2 className="text-[15px] font-bold">Hạng mục của chuyến này</h2>
+      {rows.map((row) => {
+        const others = rows.filter((r) => r.id !== row.id && r.name.trim());
+        return (
+          <div key={row.id} className="flex flex-col gap-2">
+            <div className="flex items-center gap-1">
+              <input
+                className={inputClass}
+                value={row.name}
+                maxLength={24}
+                placeholder="Mua sắm, quà, visa…"
+                aria-label={row.name ? `Tên hạng mục ${row.name}` : "Tên hạng mục mới"}
+                autoFocus={!row.name}
+                onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))}
+              />
+              <button
+                type="button"
+                onClick={() => remove(row.id)}
+                aria-label={`Xoá hạng mục ${row.name}`}
+                className="flex size-11 shrink-0 items-center justify-center text-lg text-muted"
+              >
+                ×
+              </button>
+            </div>
+            {removing === row.id && (
+              <div className="rounded-2xl bg-sun-soft p-3.5">
+                <p className="text-sm">
+                  {others.length > 0
+                    ? `“${row.name}” đang có ${inCategory(row.id).length} khoản chi. Chuyển các khoản này sang:`
+                    : `“${row.name}” đang có ${inCategory(row.id).length} khoản chi. Thêm một hạng mục khác để chuyển sang trước khi xoá.`}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {others.map((r) => (
+                    <Chip key={r.id} selected={false} onClick={() => moveAndDrop(row.id, r.id)}>
+                      {r.name}
+                    </Chip>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setRemoving(null)}
+                    className="min-h-9 px-2 text-sm font-semibold text-muted"
+                  >
+                    Giữ lại
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => setRows([...rows, { id: newCategoryId(), name: "" }])}
+        className="flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-brand-strong text-sm font-semibold text-accent"
+      >
+        <PlusIcon size={16} />
+        Thêm hạng mục
+      </button>
+      {gone.length > 0 && (
         <div>
           <p className="mb-1.5 text-sm text-muted">Đã xoá, chạm để thêm lại</p>
           <div className="flex flex-wrap gap-2">
-            {removed.map((c) => (
-              <Chip
-                key={c}
-                selected={false}
-                onClick={() => {
-                  setError("");
-                  setRemoved(removed.filter((x) => x !== c));
-                }}
-              >
-                + {names[c].trim() || EXPENSE_CATEGORY_LABEL[c]}
+            {gone.map((c) => (
+              <Chip key={c} selected={false} onClick={() => bringBack(c)}>
+                + {removedName(c)}
               </Chip>
             ))}
           </div>
@@ -260,24 +318,25 @@ function CategoryEditor({ trip, onDone }: { trip: Trip; onDone: () => void }) {
 }
 
 function CategoryTiles({ trip }: { trip: Trip }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<"edit" | "add" | null>(null);
   const spending = trip.expenses.filter(isSpending);
   const total = totalSpent(trip.expenses);
   const categories = tripCategories(trip);
 
-  if (editing && trip.role === "owner") return <CategoryEditor trip={trip} onDone={() => setEditing(false)} />;
+  if (editing && trip.role === "owner")
+    return <CategoryEditor trip={trip} startAdding={editing === "add"} onDone={() => setEditing(null)} />;
 
   return (
     <section className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center justify-between gap-2">
         <h2 className="text-[15px] font-bold">Hạng mục</h2>
         {trip.role === "owner" && (
-          <button type="button" onClick={() => setEditing(true)} className="min-h-11 px-1 text-sm font-semibold text-accent">
+          <button type="button" onClick={() => setEditing("edit")} className="min-h-11 px-1 text-sm font-semibold text-accent">
             Sửa hạng mục
           </button>
         )}
       </div>
-      {categories.length === 0 ? (
+      {categories.length === 0 && trip.role !== "owner" ? (
         <p className="text-sm text-muted">Chuyến này không chia theo hạng mục.</p>
       ) : (
         <div className="grid grid-cols-2 gap-2.5">
@@ -294,7 +353,7 @@ function CategoryTiles({ trip }: { trip: Trip }) {
                       className="block h-1.5 rounded-full"
                       style={{
                         width: `${total ? Math.round((amount / total) * 100) : 0}%`,
-                        background: EXPENSE_CATEGORY_COLOR[c],
+                        background: categoryColor(trip, c),
                       }}
                     />
                   </span>
@@ -302,6 +361,16 @@ function CategoryTiles({ trip }: { trip: Trip }) {
               </div>
             );
           })}
+          {trip.role === "owner" && (
+            <button
+              type="button"
+              onClick={() => setEditing("add")}
+              className="flex min-h-[62px] items-center justify-center gap-1.5 rounded-[20px] border border-dashed border-brand-strong p-3 text-sm font-semibold text-accent"
+            >
+              <PlusIcon size={16} />
+              Thêm hạng mục
+            </button>
+          )}
         </div>
       )}
     </section>

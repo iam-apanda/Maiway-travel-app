@@ -1,11 +1,12 @@
 import { toLocal } from "./datetime";
-import type { Expense, ExpenseCategory, Member, Trip } from "./types";
+import type { BuiltInCategory, CustomCategory, Expense, ExpenseCategory, Member, Trip } from "./types";
 
-/** Spending categories in display order ("settle" is not spending). */
+/** "settle" is not spending. */
 export type SpendCategory = Exclude<ExpenseCategory, "settle">;
-export const SPEND_CATEGORIES: SpendCategory[] = ["stay", "food", "transport", "other"];
+/** The categories every trip starts with, in display order. */
+export const BUILT_IN_CATEGORIES: BuiltInCategory[] = ["stay", "food", "transport", "other"];
 
-export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
+export const EXPENSE_CATEGORY_LABEL: Record<BuiltInCategory | "settle", string> = {
   stay: "Lưu trú",
   food: "Ăn uống",
   transport: "Di chuyển",
@@ -13,26 +14,48 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   settle: "Tất toán",
 };
 
+const isCustom = (c: ExpenseCategory): c is CustomCategory => c.startsWith("x");
+
+/** Id for a category the owner adds. Ids sort in the order they were made (see 011_custom_categories.sql). */
+export function newCategoryId(): CustomCategory {
+  const random = Math.floor(Math.random() * 36 ** 2).toString(36).padStart(2, "0");
+  return `x${Date.now().toString(36).padStart(8, "0")}${random}`;
+}
+
 /** The category's name in this trip: the owner's own name for it, or the built-in one. */
 export function categoryLabel(trip: Trip, c: ExpenseCategory): string {
-  return (c !== "settle" && trip.categoryLabels?.[c]) || EXPENSE_CATEGORY_LABEL[c];
+  if (c === "settle") return EXPENSE_CATEGORY_LABEL.settle;
+  return trip.categoryLabels?.[c] || (isCustom(c) ? "Hạng mục khác" : EXPENSE_CATEGORY_LABEL[c]);
 }
 
-/** Categories the owner has not removed. One that still holds expenses always shows, so the totals add up. */
+/**
+ * Built-in categories the owner has not removed, then the ones they added.
+ * One that still holds expenses always shows, so the totals add up.
+ */
 export function tripCategories(trip: Trip): SpendCategory[] {
-  return SPEND_CATEGORIES.filter(
-    (c) => trip.categoryLabels?.[c] !== null || trip.expenses.some((e) => e.category === c),
-  );
+  const labels = trip.categoryLabels ?? {};
+  const used = new Set(trip.expenses.map((e) => e.category));
+  const custom = [...Object.keys(labels), ...used].filter((c): c is CustomCategory => isCustom(c as ExpenseCategory));
+  return [
+    ...BUILT_IN_CATEGORIES.filter((c) => labels[c] !== null || used.has(c)),
+    ...[...new Set(custom)].sort().filter((c) => labels[c] || used.has(c)),
+  ];
 }
 
-/** Chart colour per spending category, from the brief's budget chart (Ocean, Aqua, Sky, Sunshine). */
-export const EXPENSE_CATEGORY_COLOR: Record<ExpenseCategory, string> = {
+/** Chart colours, from the brief's budget chart (Ocean, Aqua, Sky, Sunshine); added categories take the next ones. */
+const BUILT_IN_COLOR: Record<BuiltInCategory, string> = {
   stay: "#167D91",
   food: "#35C6C8",
   transport: "#91D5F0",
   other: "#FFB84D",
-  settle: "#E5D2B4",
 };
+const CUSTOM_COLORS = ["#F08A75", "#8E9BE8", "#7CC48D", "#D98CC0", "#B79A6B"];
+
+export function categoryColor(trip: Trip, c: SpendCategory): string {
+  if (!isCustom(c)) return BUILT_IN_COLOR[c];
+  const i = tripCategories(trip).filter(isCustom).indexOf(c);
+  return CUSTOM_COLORS[Math.max(i, 0) % CUSTOM_COLORS.length];
+}
 
 /** "3.200.000đ" */
 export function formatVnd(amount: number): string {
