@@ -112,3 +112,24 @@ export function isOngoing(trip: Pick<Trip, "startDate" | "endDate">, now: number
     now < parseLocal(trip.endDate).getTime() + 86_400_000
   );
 }
+
+/** The next planned item (activity or transport leg) after `now`. */
+export function nextEntry(trip: Trip, now: number): TimelineEntry | undefined {
+  const nowText = toLocal(new Date(now));
+  for (const day of tripDays(trip.startDate, trip.endDate)) {
+    const next = dayEntries(trip, day).find((e) => e.start > nowText);
+    if (next) return next;
+  }
+  return undefined;
+}
+
+/** "Đang đi · Ngày 2/3", "Còn 12 ngày", "Ngày mai" or "Đã đi". */
+export function tripStatus(trip: Pick<Trip, "startDate" | "endDate">, now: number): string {
+  if (isOngoing(trip, now)) {
+    const days = tripDays(trip.startDate, trip.endDate);
+    return `Đang đi · Ngày ${days.indexOf(toLocal(new Date(now)).slice(0, 10)) + 1}/${days.length}`;
+  }
+  const left = Math.ceil((parseLocal(trip.startDate).getTime() - now) / 86_400_000);
+  if (left < 1) return "Đã đi";
+  return left === 1 ? "Ngày mai" : `Còn ${left} ngày`;
+}

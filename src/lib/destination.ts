@@ -18,6 +18,22 @@ export const DESTINATION_SHORT: Record<DestinationType, string> = {
   heritage: "Di sản",
 };
 
+/** Small accent taken from each picture (tabs, tags, chosen day); Deep Ink text on it passes 4.5:1. */
+export const DESTINATION_ACCENT: Record<DestinationType, string> = {
+  sea: "#ffa79b", // hibiscus
+  mountain: "#cfe063", // rice terraces
+  city: "#c3befa", // evening sky
+  heritage: "#ffb84d", // lanterns (Sunshine)
+};
+
+/** One line of story under a trip's name, in Fraunces italic. */
+export const DESTINATION_STORY: Record<DestinationType, string> = {
+  sea: "Mình để sóng dẫn đường nhé.",
+  mountain: "Qua khúc cua kia là biển mây.",
+  city: "Đi lạc một chút cũng hay mà.",
+  heritage: "Rẽ vào ngõ nhỏ này xem có gì nhé?",
+};
+
 // Well-known places, matched against the destination text (accents ignored).
 const KNOWN: [DestinationType, string[]][] = [
   ["heritage", ["hoi an", "hue", "ninh binh", "trang an", "tam coc", "kyoto", "pho co", "my son", "luang prabang", "angkor", "siem reap"]],

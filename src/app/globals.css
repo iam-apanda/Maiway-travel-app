@@ -43,11 +43,13 @@
   --danger-soft: #f8e3e3;
   --warn: #93600f;
   --warn-soft: #fff0d6;
+  --place: var(--sun); /* accent of the destination picture; set per trip from DESTINATION_ACCENT */
 
   /*
    * Glass, 3 levels ("Moderate"). Glass is only visible over a photo or colour,
    * so levels 2–3 sit on the ocean gradients only; plain Sea Mist gets level 1.
-   * Lists, budgets, payments and tables are solid white cards.
+   * Budgets, payments, tables and forms are solid white cards. On phones a trip's plan,
+   * tasks and packing list sit straight on one glass-clear sheet over the picture.
    */
   --card-shadow: 0 8px 32px rgba(22, 90, 100, 0.08);
   /* Photo ground when there is no photo: Open Sky → Ocean Aqua → Deep Ocean. */
@@ -92,6 +94,7 @@
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-place: var(--place);
   /* Smallest text size is 13px (Tailwind's default text-xs is 12px), for easier reading on phones. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.35;
@@ -168,6 +171,51 @@
 /* Ocean gradient ground (Home header, destination covers). */
 @utility bg-ocean-gradient {
   background: var(--ocean-gradient);
+}
+
+/*
+ * The clearest glass (46% white), for text placed straight on a destination picture. The text
+ * colours are darker here so small text keeps 4.5:1 over all four pictures; solid cards inside
+ * go back to the normal ones. The glass is a pseudo-element, because a backdrop-filter on the
+ * box itself would trap fixed children such as the + button.
+ */
+@utility glass-clear {
+  --muted: #24434c;
+  --accent: var(--fg);
+  --line: rgba(36, 67, 76, 0.18);
+  --danger: #751a1a;
+  --warn: #573604;
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background: rgba(255, 255, 255, 0.46);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow: 0 8px 32px rgba(22, 90, 100, 0.12);
+  }
+  & .card {
+    --muted: #5e6f74;
+    --accent: #0f6b7d;
+    --line: #e4f1ef;
+    --danger: #b23c3c;
+    --warn: #93600f;
+  }
+  & .journey-line {
+    background: repeating-linear-gradient(rgba(36, 67, 76, 0.55) 0 4px, transparent 4px 9px);
+  }
+  & [role="checkbox"] {
+    border-color: var(--fg);
+  }
+  & [role="checkbox"][aria-checked="true"] {
+    background: var(--place);
+  }
 }
 
 /* Deep-top ocean gradient (trip card on the desktop overview). */

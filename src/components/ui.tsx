@@ -30,6 +30,20 @@ export function Chip({
   );
 }
 
+/** Marks where a trip's tab bar starts, for `scrollToTabs`. */
+export const TABS_ANCHOR = "trip-tabs";
+
+/**
+ * Brings a trip tab into view. On phones the tabs start below the picture, so this scrolls them
+ * to the top of the screen; on desktop the tab is always near the top of the page.
+ */
+export function scrollToTabs(behavior: ScrollBehavior = "smooth") {
+  const desktop = window.matchMedia("(min-width: 1024px)").matches;
+  const anchor = document.getElementById(TABS_ANCHOR);
+  const top = desktop || !anchor ? 0 : anchor.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top, behavior });
+}
+
 /** 44px round solid white button for icon-only actions (back, map…), as in the brief. */
 export const circleButtonClass =
   "flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-fg shadow-[0_4px_16px_rgba(22,90,100,0.08)]";
@@ -72,6 +86,13 @@ export function Tag({
     >
       {children}
     </span>
+  );
+}
+
+/** Tag in the accent of the trip's picture, e.g. "Đang đi · Ngày 2/3". */
+export function PlaceTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded-lg bg-place px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-fg">{children}</span>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PlusIcon } from "@/components/icons";
-import { Chip, Field, IconBadge, Tag, inputClass, primaryButtonClass } from "@/components/ui";
+import { Chip, Field, IconBadge, Tag, inputClass, primaryButtonClass, scrollToTabs } from "@/components/ui";
 import { formatDate, toLocal } from "@/lib/datetime";
 import { tripDays } from "@/lib/itinerary";
 import {
@@ -753,7 +753,7 @@ export function ExpensesTab({ trip }: { trip: Trip }) {
   const add = () => {
     setEditing(null);
     setAdding(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTabs();
   };
 
   return (
